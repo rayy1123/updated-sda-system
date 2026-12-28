@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="sda-mask-border" x1="88" y1="88" x2="424" y2="424" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2f81f7" />
+      <stop offset="100%" stop-color="#3fb950" />
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed safe background for Android maskable icon -->
+  <rect width="512" height="512" fill="#0d1117" />
+  <rect x="88" y="88" width="336" height="336" rx="68" fill="#161b22" stroke="url(#sda-mask-border)" stroke-width="12" />
+  <path d="M160 198L236 256L160 314" stroke="#2f81f7" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M262 314H354" stroke="#3fb950" stroke-width="28" stroke-linecap="round" />
+</svg>
+
