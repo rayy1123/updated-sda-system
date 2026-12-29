@@ -39,7 +39,38 @@ import {
 } from '../../shared/config/constants';
 import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
 import { useAppStore } from '../../shared/store/useAppStore';
-import type { InstalledAiCliId, PcNode, TaskStatus } from '../../shared/types';
+import type { InstalledAiCliId, PcNode, TaskStatus, UserRole } from '../../shared/types';
+
+const ORBIT_ROLE_ORDER: readonly UserRole[] = [
+  'superadmin',
+  'project_manager',
+  'frontend',
+  'backend',
+  'qa',
+  'admin',
+  'developer',
+  'viewer',
+];
+
+function getRoleOrbitVariant(role: UserRole): string {
+  if (role === 'project_manager') return 'pm';
+  if (role === 'qa') return 'qa';
+  if (role === 'backend' || role === 'developer') return 'be';
+  if (role === 'frontend') return 'fe';
+  if (role === 'viewer') return 'vw';
+  return 'sa';
+}
+
+function buildRoleOrbit(currentRole: UserRole) {
+  const peers = ORBIT_ROLE_ORDER.filter((r) => r !== currentRole).slice(0, 4);
+  return [
+    { role: peers[0], size: 'sm' as const, active: false },
+    { role: peers[1], size: 'md' as const, active: false },
+    { role: currentRole, size: 'lg' as const, active: true },
+    { role: peers[2], size: 'md' as const, active: false },
+    { role: peers[3], size: 'sm' as const, active: false },
+  ];
+}
 
 const TASK_STATUS_KEYS: Record<TaskStatus, TranslationKey> = {
   todo: 'taskStatus.todo',
@@ -768,22 +799,24 @@ export function DashboardView() {
             </article>
 
             <article className="nx-glass-card">
-              <div className="nx-avatar-orbit" aria-hidden="true">
-                <div className="nx-avatar-bubble sm">
-                  <img src={ROLE_LOGO_PATHS.backend} alt="" className="nx-avatar-img" />
-                </div>
-                <div className="nx-avatar-bubble md pm">
-                  <img src={ROLE_LOGO_PATHS.project_manager} alt="" className="nx-avatar-img" />
-                </div>
-                <div className="nx-avatar-bubble lg">
-                  <img src={ROLE_LOGO_PATHS.superadmin} alt="" className="nx-avatar-img" />
-                </div>
-                <div className="nx-avatar-bubble md qa">
-                  <img src={ROLE_LOGO_PATHS.qa} alt="" className="nx-avatar-img" />
-                </div>
-                <div className="nx-avatar-bubble sm">
-                  <img src={ROLE_LOGO_PATHS.frontend} alt="" className="nx-avatar-img" />
-                </div>
+              <div className="nx-avatar-orbit" aria-label={t('dash.squadTitle')}>
+                {buildRoleOrbit(user?.role ?? 'superadmin').map((slot) => (
+                  <div
+                    key={slot.role}
+                    className={`nx-avatar-bubble ${slot.size} ${getRoleOrbitVariant(slot.role)} ${slot.active ? 'is-current-user' : ''}`}
+                    title={
+                      slot.active && user
+                        ? `${user.displayName} · ${tRole(slot.role)}`
+                        : tRole(slot.role)
+                    }
+                  >
+                    <img
+                      src={ROLE_LOGO_PATHS[slot.role]}
+                      alt={tRole(slot.role)}
+                      className="nx-avatar-img"
+                    />
+                  </div>
+                ))}
               </div>
 
               <div className="nx-glass-folder">

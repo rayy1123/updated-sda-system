@@ -7042,8 +7042,8 @@ a.btn {
 }
 
 .pool-node-pill.is-active {
-  border-color: rgba(167, 139, 250, 0.55);
-  background: rgba(91, 80, 246, 0.18);
+  border-color: rgba(var(--purple-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.18);
   color: var(--text-primary);
 }
 
@@ -7075,6 +7075,7 @@ a.btn {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
   min-height: 240px;
 }
 
@@ -7135,10 +7136,13 @@ a.btn {
   background: var(--bg-input);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 15px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   box-shadow: var(--card-glow);
   transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -7276,16 +7280,18 @@ a.btn {
   padding: 9px 10px;
   border-radius: 10px;
   background:
-    linear-gradient(135deg, rgba(91, 80, 246, 0.1) 0%, rgba(15, 16, 26, 0.65) 100%);
-  border: 1px solid rgba(167, 139, 250, 0.22);
+    linear-gradient(135deg, rgba(var(--accent-rgb), 0.1) 0%, rgba(15, 16, 26, 0.65) 100%);
+  border: 1px solid rgba(var(--purple-rgb), 0.22);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 :root[data-theme="light"] .task-server-bind {
-  background: linear-gradient(135deg, rgba(91, 80, 246, 0.06) 0%, var(--bg-surface) 100%);
-  border-color: rgba(91, 80, 246, 0.18);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.06) 0%, var(--bg-surface) 100%);
+  border-color: rgba(var(--accent-rgb), 0.18);
 }
 
 .task-server-bind.is-offline {
@@ -7302,6 +7308,12 @@ a.btn {
   font-size: 11.5px;
   color: var(--text-secondary);
   min-width: 0;
+  max-width: 100%;
+}
+
+.task-tmux-line {
+  flex-wrap: wrap;
+  gap: 4px 5px;
 }
 
 .task-server-line strong {
@@ -7313,6 +7325,15 @@ a.btn {
   white-space: nowrap;
 }
 
+.task-tmux-line code {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
 .task-cli-tag {
   display: inline-flex;
   align-items: center;
@@ -7320,17 +7341,32 @@ a.btn {
   font-size: 10.5px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(167, 139, 250, 0.14);
+  background: rgba(var(--purple-rgb), 0.14);
   color: var(--purple);
+  flex-shrink: 0;
 }
 
 .task-slot-state {
   margin-left: auto;
   font-size: 10.5px;
-  color: var(--text-secondary);
+  font-weight: 600;
+  color: var(--status-green);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+:root[data-theme="light"] .task-slot-state {
+  color: #15803d;
+  background: rgba(22, 163, 74, 0.1);
 }
 
 .task-cwd-line code {
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -7367,14 +7403,32 @@ a.btn {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
-  padding-top: 4px;
+  padding-top: 8px;
   border-top: 1px solid var(--border);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.task-card-footer > .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  justify-content: center;
+}
+
+.task-card-footer > .btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .task-transition-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 /* Server Resource Picker in CreateTaskModal */
@@ -8525,6 +8579,29 @@ a.btn {
   background: linear-gradient(145deg, #eab308, #f97316);
 }
 
+.nx-avatar-bubble.be {
+  background: linear-gradient(145deg, #10b981, #0284c7);
+}
+
+.nx-avatar-bubble.fe {
+  background: linear-gradient(145deg, #ec4899, #6366f1);
+}
+
+.nx-avatar-bubble.sa {
+  background: linear-gradient(145deg, #f97316, #db2777);
+}
+
+.nx-avatar-bubble.vw {
+  background: linear-gradient(145deg, #64748b, #475569);
+}
+
+.nx-avatar-bubble.is-current-user {
+  border: 2.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 0 0 4px rgba(var(--purple-rgb), 0.28),
+    0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
 .nx-glass-folder {
   position: relative;
   z-index: 2;
@@ -9428,8 +9505,9 @@ a.btn {
   max-width: 132px;
 }
 
-@container workspace (max-width: 980px) {
-  .term-card-grid {
+@container workspace (max-width: 990px) {
+  .term-card-grid,
+  .kanban-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .form-grid-4,
@@ -9498,6 +9576,7 @@ a.btn {
 
 @container workspace (max-width: 620px) {
   .term-card-grid,
+  .kanban-grid,
   .dash-node-grid,
   .dash-kpi-grid,
   .kpi-grid,
