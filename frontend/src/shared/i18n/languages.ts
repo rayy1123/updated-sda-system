@@ -6,8 +6,19 @@
  */
 
 import { useAppStore } from '../store/useAppStore';
-import type { LanguageId } from '../types';
+import type { LanguageId, UserRole } from '../types';
 import { DICTIONARY, type TranslationKey } from './dictionary';
+
+const ROLE_KEY_MAP: Record<UserRole, TranslationKey> = {
+  superadmin: 'role.superadmin',
+  project_manager: 'role.project_manager',
+  admin: 'role.admin',
+  frontend: 'role.frontend',
+  backend: 'role.backend',
+  qa: 'role.qa',
+  developer: 'role.developer',
+  viewer: 'role.viewer',
+};
 
 export type { TranslationKey } from './dictionary';
 
@@ -60,11 +71,16 @@ export function useI18n() {
     return translate(language, key, vars);
   }
 
+  function tRole(role: UserRole): string {
+    return translate(language, ROLE_KEY_MAP[role]);
+  }
+
   return {
     language,
     option,
     locale: option.locale,
     setLanguage,
     t,
+    tRole,
   };
 }

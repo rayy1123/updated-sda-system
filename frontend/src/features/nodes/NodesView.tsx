@@ -19,14 +19,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ProjectDirectoryPicker } from '../../shared/components/ProjectDirectoryPicker';
-import { ROLE_LABELS, SESSION_NAME_REGEX } from '../../shared/config/constants';
+import { SESSION_NAME_REGEX } from '../../shared/config/constants';
 import { useI18n } from '../../shared/i18n/languages';
 import { ApiError } from '../../shared/services/mockApi';
 import { useAppStore } from '../../shared/store/useAppStore';
 import type { AiCliId, NodeConnectionType } from '../../shared/types';
 
 export function NodesView() {
-  const { t } = useI18n();
+  const { t, tRole } = useI18n();
   const nodes = useAppStore((s) => s.nodes);
   const projects = useAppStore((s) => s.projects);
   const sessions = useAppStore((s) => s.sessions);
@@ -229,7 +229,7 @@ export function NodesView() {
                     .filter((u) => u.role !== 'viewer')
                     .map((u) => (
                       <option key={u.id} value={u.username}>
-                        {u.username} ({ROLE_LABELS[u.role]})
+                        {u.username} ({tRole(u.role)})
                       </option>
                     ))}
                 </select>

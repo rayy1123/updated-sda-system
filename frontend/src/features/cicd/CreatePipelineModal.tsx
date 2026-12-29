@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type SyntheticEvent } from 'react';
 import { GitBranch, Play, Server, X } from 'lucide-react';
+import { useI18n } from '../../shared/i18n/languages';
 import { ApiError } from '../../shared/services/mockApi';
 import { useAppStore } from '../../shared/store/useAppStore';
 
@@ -16,6 +17,7 @@ interface CreatePipelineModalProps {
 }
 
 export function CreatePipelineModal({ open, onClose }: CreatePipelineModalProps) {
+  const { t } = useI18n();
   const nodes = useAppStore((s) => s.nodes);
   const tasks = useAppStore((s) => s.tasks);
   const pipelineConfig = useAppStore((s) => s.pipelineConfig);
@@ -117,7 +119,7 @@ export function CreatePipelineModal({ open, onClose }: CreatePipelineModalProps)
                 <GitBranch size={18} />
               </span>
               <h2 id="trigger-pipe-title" className="modal-title">
-                Jalankan Pipeline CI/CD Baru
+                {t('modal.pipeTitle')}
               </h2>
             </div>
             <button
@@ -135,7 +137,7 @@ export function CreatePipelineModal({ open, onClose }: CreatePipelineModalProps)
             <div className="form-grid-2">
               <div className="field">
                 <label htmlFor="pipe-branch" className="field-label">
-                  Branch Git
+                  {t('modal.pipeBranch')}
                 </label>
                 <input
                   ref={branchInputRef}
@@ -143,14 +145,14 @@ export function CreatePipelineModal({ open, onClose }: CreatePipelineModalProps)
                   className="text-input mono-input"
                   value={branch}
                   onChange={(e) => setBranch(e.target.value)}
-                  placeholder="mis. main atau feat/task-board"
+                  placeholder="main / feat/task-board"
                   required
                 />
               </div>
 
               <div className="field">
                 <label htmlFor="pipe-task" className="field-label">
-                  Tautkan Task (Opsional)
+                  {t('gh.prTaskLabel')}
                 </label>
                 <select
                   id="pipe-task"
@@ -158,7 +160,7 @@ export function CreatePipelineModal({ open, onClose }: CreatePipelineModalProps)
                   value={linkedTaskCode}
                   onChange={(e) => setLinkedTaskCode(e.target.value)}
                 >
-                  <option value="">Tanpa task terkait</option>
+                  <option value="">{t('gh.prNoTask')}</option>
                   {tasks.map((t) => (
                     <option key={t.id} value={t.code}>
                       {t.code} · {t.title}
@@ -170,14 +172,14 @@ export function CreatePipelineModal({ open, onClose }: CreatePipelineModalProps)
 
             <div className="field">
               <label htmlFor="pipe-summary" className="field-label">
-                Ringkasan Perubahan / Release Note
+                {t('modal.pipeSummary')}
               </label>
               <input
                 id="pipe-summary"
                 className="text-input"
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="mis. Build release v1.4 + patch RBAC session guard"
+                placeholder={t('modal.pipeSummary')}
               />
             </div>
 
@@ -245,7 +247,7 @@ export function CreatePipelineModal({ open, onClose }: CreatePipelineModalProps)
                 checked={autoDeployStaging}
                 onChange={(e) => setAutoDeployStaging(e.target.checked)}
               />
-              <span>Otomatis deploy ke Staging setelah Continuous Integration (CI) lulus</span>
+              <span>{t('cicd.autoStaging')}</span>
             </label>
 
             {error && (
@@ -261,7 +263,7 @@ export function CreatePipelineModal({ open, onClose }: CreatePipelineModalProps)
                 onClick={onClose}
                 disabled={submitting}
               >
-                Batal
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
@@ -269,7 +271,7 @@ export function CreatePipelineModal({ open, onClose }: CreatePipelineModalProps)
                 disabled={submitting || onlineNodes.length === 0}
               >
                 <Play size={14} />
-                <span>{submitting ? 'Memicu Pipeline...' : 'Jalankan CI/CD'}</span>
+                <span>{submitting ? t('common.saving') : t('modal.pipeSubmit')}</span>
               </button>
             </div>
           </form>

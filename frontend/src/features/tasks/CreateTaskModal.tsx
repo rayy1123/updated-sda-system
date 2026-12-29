@@ -17,14 +17,18 @@ import {
   X,
 } from 'lucide-react';
 import { ProjectDirectoryPicker } from '../../shared/components/ProjectDirectoryPicker';
-import {
-  ROLE_LABELS,
-  SESSION_NAME_REGEX,
-  TASK_PRIORITY_LABELS,
-} from '../../shared/config/constants';
+import { SESSION_NAME_REGEX } from '../../shared/config/constants';
+import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
 import { ApiError } from '../../shared/services/mockApi';
 import { useAppStore } from '../../shared/store/useAppStore';
 import type { AiCliId, TaskPriority, UserRole } from '../../shared/types';
+
+const TASK_PRIORITY_KEYS: Record<TaskPriority, TranslationKey> = {
+  urgent: 'priority.urgent',
+  high: 'priority.high',
+  medium: 'priority.medium',
+  low: 'priority.low',
+};
 
 interface CreateTaskModalProps {
   open: boolean;
@@ -35,6 +39,7 @@ const ASSIGNABLE_ROLES: UserRole[] = ['frontend', 'backend', 'qa', 'developer'];
 const PRIORITIES: TaskPriority[] = ['urgent', 'high', 'medium', 'low'];
 
 export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
+  const { t, tRole } = useI18n();
   const nodes = useAppStore((s) => s.nodes);
   const sessions = useAppStore((s) => s.sessions);
   const teamRoster = useAppStore((s) => s.teamRoster);
@@ -200,7 +205,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
                 <ListChecks size={18} />
               </span>
               <h2 id="create-task-title" className="modal-title">
-                Buat &amp; Assign Task Tim
+                {t('modal.taskTitle')}
               </h2>
             </div>
             <button
@@ -217,13 +222,13 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
           <form className="create-session-form" onSubmit={handleSubmit} noValidate>
             <div className="field">
               <label htmlFor="task-title" className="field-label">
-                Judul Task
+                {t('modal.taskNameLabel')}
               </label>
               <input
                 ref={titleInputRef}
                 id="task-title"
                 className="text-input"
-                placeholder="mis. Implementasi halaman checkout & validasi form"
+                placeholder={t('modal.taskNameLabel')}
                 value={title}
                 onChange={(e) => {
                   setTitle(e.target.value);
@@ -235,13 +240,13 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
 
             <div className="field">
               <label htmlFor="task-desc" className="field-label">
-                Deskripsi / Acceptance Criteria
+                {t('modal.taskDescLabel')}
               </label>
               <textarea
                 id="task-desc"
                 className="text-input text-area-input"
                 rows={2}
-                placeholder="Jelaskan target implementasi, endpoint, atau checklist QA..."
+                placeholder={t('modal.taskDescLabel')}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -250,7 +255,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
             <div className="form-grid-3">
               <div className="field">
                 <label htmlFor="task-role" className="field-label">
-                  Target Role
+                  {t('modal.taskRoleLabel')}
                 </label>
                 <select
                   id="task-role"
@@ -260,7 +265,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
                 >
                   {ASSIGNABLE_ROLES.map((r) => (
                     <option key={r} value={r}>
-                      {ROLE_LABELS[r]}
+                      {tRole(r)}
                     </option>
                   ))}
                 </select>
@@ -268,7 +273,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
 
               <div className="field">
                 <label htmlFor="task-assignee" className="field-label">
-                  <User size={12} aria-hidden="true" /> Assignee Tim
+                  <User size={12} aria-hidden="true" /> {t('modal.taskAssigneeLabel')}
                 </label>
                 <select
                   id="task-assignee"
@@ -278,7 +283,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
                 >
                   {assignableUsers.map((u) => (
                     <option key={u.id} value={u.username}>
-                      {u.displayName} ({ROLE_LABELS[u.role]})
+                      {u.displayName} ({tRole(u.role)})
                     </option>
                   ))}
                 </select>
@@ -286,7 +291,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
 
               <div className="field">
                 <label htmlFor="task-priority" className="field-label">
-                  Prioritas
+                  {t('modal.taskPriorityLabel')}
                 </label>
                 <select
                   id="task-priority"
@@ -296,7 +301,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
                 >
                   {PRIORITIES.map((p) => (
                     <option key={p} value={p}>
-                      {TASK_PRIORITY_LABELS[p]}
+                      {t(TASK_PRIORITY_KEYS[p])}
                     </option>
                   ))}
                 </select>
@@ -305,7 +310,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
 
             <div className="field">
               <span className="field-label">
-                <Server size={12} aria-hidden="true" /> Alokasi Server PC (Ambil dari Pool PC Tersedia)
+                <Server size={12} aria-hidden="true" /> {t('modal.taskPcAllocLabel')}
               </span>
               <div className="pc-picker-grid">
                 {nodes.map((node) => {
@@ -327,7 +332,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
                         <span
                           className={`status-badge ${isOnline ? 'status-connected' : 'status-disconnected'}`}
                         >
-                          {isOnline ? 'Online' : 'Offline'}
+                          {isOnline ? t('common.online') : t('common.offline')}
                         </span>
                       </div>
                       <strong className="pc-picker-name">{node.hostname}</strong>
@@ -347,12 +352,12 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
             <div className="form-grid-2">
               <div className="field">
                 <label htmlFor="task-tmux" className="field-label">
-                  <Terminal size={12} aria-hidden="true" /> Target Sesi tmux
+                  <Terminal size={12} aria-hidden="true" /> {t('modal.taskTmuxLabel')}
                 </label>
                 <input
                   id="task-tmux"
                   className="text-input mono-input"
-                  placeholder="mis. tmux-1"
+                  placeholder="tmux-1"
                   value={tmuxSessionName}
                   onChange={(e) => setTmuxSessionName(e.target.value)}
                   maxLength={32}
@@ -362,7 +367,7 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
 
               <div className="field">
                 <label htmlFor="task-cwd" className="field-label">
-                  <Folder size={12} aria-hidden="true" /> Project / Working Directory
+                  <Folder size={12} aria-hidden="true" /> {t('modal.taskDirLabel')}
                 </label>
                 <ProjectDirectoryPicker
                   inputId="task-cwd"
@@ -446,11 +451,11 @@ export function CreateTaskModal({ open, onClose }: CreateTaskModalProps) {
                 onClick={onClose}
                 disabled={submitting}
               >
-                Batal
+                {t('common.cancel')}
               </button>
               <button type="submit" className="btn btn-primary" disabled={submitting}>
                 <Plus size={15} />
-                <span>{submitting ? 'Menyimpan...' : 'Assign Task & Siapkan tmux'}</span>
+                <span>{submitting ? t('common.saving') : t('modal.taskSubmit')}</span>
               </button>
             </div>
           </form>

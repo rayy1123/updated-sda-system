@@ -7,10 +7,12 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { useI18n } from '../../../shared/i18n/languages';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { terminalManager } from '../engine/terminalManager';
 
 export function SearchBar() {
+  const { t } = useI18n();
   const searchOpen = useAppStore((s) => s.searchOpen);
   const setSearchOpen = useAppStore((s) => s.setSearchOpen);
   const [query, setQuery] = useState('');
@@ -45,7 +47,7 @@ export function SearchBar() {
         ref={inputRef}
         type="text"
         className="search-input"
-        placeholder="Cari teks di terminal..."
+        placeholder={t('search.placeholder')}
         value={query}
         onChange={(e) => {
           const val = e.target.value;

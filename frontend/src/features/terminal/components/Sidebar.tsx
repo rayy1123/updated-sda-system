@@ -25,7 +25,6 @@ import {
 import {
   canAccessTerminal,
   isManagerRole,
-  ROLE_LABELS,
   ROLE_LOGO_PATHS,
 } from '../../../shared/config/constants';
 import { useI18n } from '../../../shared/i18n/languages';
@@ -34,7 +33,7 @@ import { useAppStore } from '../../../shared/store/useAppStore';
 import type { PortalView } from '../../../shared/types';
 
 export function Sidebar() {
-  const { t } = useI18n();
+  const { t, tRole } = useI18n();
   const user = useAppStore((s) => s.user);
   const activeView = useAppStore((s) => s.activeView);
   const nodes = useAppStore((s) => s.nodes);
@@ -116,9 +115,9 @@ export function Sidebar() {
             <div className="sidebar-brand-text">
               <div className="sidebar-title-row">
                 <span className="sidebar-title">SDA</span>
-                <span className="sidebar-env-tag">Workspace</span>
+                <span className="sidebar-env-tag">{t('sidebar.envTag')}</span>
               </div>
-              <div className="sidebar-sub-brand">Team Dev Control Hub</div>
+              <div className="sidebar-sub-brand">{t('sidebar.subBrand')}</div>
             </div>
           </button>
 
@@ -161,7 +160,7 @@ export function Sidebar() {
                 aria-hidden="true"
               />
               <div className="sidebar-role-meta">
-                <span className="sidebar-role-name">{ROLE_LABELS[user.role]}</span>
+                <span className="sidebar-role-name">{tRole(user.role)}</span>
                 <span className="sidebar-role-user">
                   @{user.username} · {nodes.filter((n) => n.status === 'online').length}/{nodes.length} PC
                 </span>
@@ -185,7 +184,7 @@ export function Sidebar() {
                   <div className="sidebar-popover-identity">
                     <strong>{user.displayName}</strong>
                     <span>
-                      {ROLE_LABELS[user.role]} · @{user.username}
+                      {tRole(user.role)} · @{user.username}
                     </span>
                   </div>
                 </div>

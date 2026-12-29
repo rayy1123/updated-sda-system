@@ -6,6 +6,7 @@
  */
 
 import type { LanguageId } from '../types';
+import { MODALS_DICTIONARY } from './dictionaryModals';
 import { VIEWS_DICTIONARY } from './dictionaryViews';
 
 export type LocaleEntry = Record<LanguageId, string>;
@@ -756,14 +757,14 @@ export const CORE_DICTIONARY = {
   'dock.plainShell': {
     id: 'Plain Shell (Bash)',
     en: 'Plain Shell (Bash)',
-    jp: 'Plain Shell (Bash)',
-    kr: 'Plain Shell (Bash)',
-    zh: 'Plain Shell (Bash)',
-    de: 'Plain Shell (Bash)',
-    fr: 'Plain Shell (Bash)',
-    es: 'Plain Shell (Bash)',
-    pt: 'Plain Shell (Bash)',
-    ar: 'Plain Shell (Bash)',
+    jp: '通常シェル (Bash)',
+    kr: '일반 셸 (Bash)',
+    zh: '普通 Shell (Bash)',
+    de: 'Standard-Shell (Bash)',
+    fr: 'Shell Standard (Bash)',
+    es: 'Shell Estándar (Bash)',
+    pt: 'Shell Padrão (Bash)',
+    ar: 'الصدفة العادية (Bash)',
   },
   'dock.emptyTmux': {
     id: 'Tidak ada sesi tmux aktif.',
@@ -2052,6 +2053,7 @@ export const CORE_DICTIONARY = {
 export const DICTIONARY = {
   ...CORE_DICTIONARY,
   ...VIEWS_DICTIONARY,
+  ...MODALS_DICTIONARY,
 } as const satisfies Record<string, LocaleEntry>;
 
 export type TranslationKey = keyof typeof DICTIONARY;

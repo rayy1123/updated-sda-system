@@ -7,10 +7,18 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from 'react';
 import { Hash, Plus, X } from 'lucide-react';
-import { CHAT_CATEGORY_LABELS } from '../../shared/config/constants';
+import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
 import { ApiError } from '../../shared/services/mockApi';
 import { useAppStore } from '../../shared/store/useAppStore';
 import type { ChatProgressCategory } from '../../shared/types';
+
+const CHAT_CATEGORY_KEYS: Record<ChatProgressCategory, TranslationKey> = {
+  task: 'cat.task',
+  cicd: 'cat.cicd',
+  qa: 'cat.qa',
+  infra: 'cat.infra',
+  github: 'cat.github',
+};
 
 interface CreateGroupModalProps {
   open: boolean;
@@ -20,6 +28,7 @@ interface CreateGroupModalProps {
 const ALL_CATEGORIES: ChatProgressCategory[] = ['task', 'cicd', 'qa', 'infra', 'github'];
 
 export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
+  const { t } = useI18n();
   const createChatGroup = useAppStore((s) => s.createChatGroup);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -97,7 +106,7 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
                 <Hash size={18} />
               </span>
               <h2 id="create-group-title" className="modal-title">
-                Buat Grup Company Chat
+                {t('modal.groupTitle')}
               </h2>
             </div>
             <button
@@ -114,13 +123,13 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
           <form className="create-session-form" onSubmit={handleSubmit} noValidate>
             <div className="field">
               <label htmlFor="chat-group-name" className="field-label">
-                Nama Grup
+                {t('modal.groupName')}
               </label>
               <input
                 ref={nameInputRef}
                 id="chat-group-name"
                 className="text-input mono-input"
-                placeholder="mis. release-v2 atau mobile-squad"
+                placeholder="release-v2"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -129,21 +138,19 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
 
             <div className="field">
               <label htmlFor="chat-group-desc" className="field-label">
-                Topik / Deskripsi Grup
+                {t('modal.groupDesc')}
               </label>
               <input
                 id="chat-group-desc"
                 className="text-input"
-                placeholder="mis. Koordinasi rilis & progress squad mobile"
+                placeholder={t('modal.groupDesc')}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
 
             <div className="field">
-              <span className="field-label">
-                Pemberitahuan Otomatis Project ke Grup Ini
-              </span>
+              <span className="field-label">{t('modal.groupNotifyLabel')}</span>
               <div className="checkbox-chip-grid">
                 {ALL_CATEGORIES.map((cat) => {
                   const checked = categories.includes(cat);
@@ -157,7 +164,7 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
                         checked={checked}
                         onChange={() => toggleCategory(cat)}
                       />
-                      <span>{CHAT_CATEGORY_LABELS[cat]}</span>
+                      <span>{t(CHAT_CATEGORY_KEYS[cat])}</span>
                     </label>
                   );
                 })}
@@ -177,11 +184,11 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
                 onClick={onClose}
                 disabled={submitting}
               >
-                Batal
+                {t('common.cancel')}
               </button>
               <button type="submit" className="btn btn-primary" disabled={submitting}>
                 <Plus size={14} />
-                <span>{submitting ? 'Membuat...' : 'Buat Grup'}</span>
+                <span>{submitting ? t('common.saving') : t('modal.groupSubmit')}</span>
               </button>
             </div>
           </form>

@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { canAccessTerminal } from '../config/constants';
+import { useI18n } from '../i18n/languages';
 import { ApiError } from '../services/mockApi';
 import { useAppStore } from '../store/useAppStore';
 
@@ -38,6 +39,7 @@ export function ProjectDirectoryPicker({
   allowCreate = true,
   disabled = false,
 }: ProjectDirectoryPickerProps) {
+  const { t } = useI18n();
   const user = useAppStore((s) => s.user);
   const nodes = useAppStore((s) => s.nodes);
   const projects = useAppStore((s) => s.projects);
@@ -161,7 +163,7 @@ export function ProjectDirectoryPicker({
   const displayLabel = matchedProject
     ? matchedProject.name
     : isNoProject
-      ? 'No Project'
+      ? t('picker.noProject')
       : value.split('/').filter(Boolean).pop() || value;
 
   return (
@@ -206,12 +208,10 @@ export function ProjectDirectoryPicker({
           aria-label={`Pilih atau tambah project di ${targetNode?.code ?? 'Server PC'}`}
         >
           <div className="project-scope-banner">
-            <span>
-              Shared Workspace <strong>{targetNode?.code ?? 'PC'}</strong>
-            </span>
+            <span>{t('picker.sharedWorkspace', { code: targetNode?.code ?? 'PC' })}</span>
             <span className="project-scope-pill">
               <Users size={11} aria-hidden="true" />
-              <span>{authorizedMembersCount} Berwenang</span>
+              <span>{t('picker.authorizedCount', { count: authorizedMembersCount })}</span>
             </span>
           </div>
 
@@ -221,7 +221,7 @@ export function ProjectDirectoryPicker({
               ref={searchRef}
               type="text"
               className="project-search-input"
-              placeholder={`Search Projects di ${targetNode?.code ?? 'PC'}...`}
+              placeholder={t('picker.searchPlaceholder', { code: targetNode?.code ?? 'PC' })}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -278,7 +278,7 @@ export function ProjectDirectoryPicker({
               }}
             >
               <FolderPlus size={14} aria-hidden="true" />
-              <span>New Project</span>
+              <span>{t('picker.newProject')}</span>
               <span className="project-action-hint">{targetNode?.code ?? 'PC'}</span>
             </button>
           )}
@@ -286,7 +286,7 @@ export function ProjectDirectoryPicker({
           {creating && (
             <div className="project-create-box">
               <div className="project-create-head">
-                <strong>Tambah Project di {targetNode?.code ?? 'Server PC'}</strong>
+                <strong>{t('picker.addTitle', { code: targetNode?.code ?? 'PC' })}</strong>
                 <button
                   type="button"
                   className="link-btn"
@@ -295,7 +295,7 @@ export function ProjectDirectoryPicker({
                     setError(null);
                   }}
                 >
-                  Batal
+                  {t('common.cancel')}
                 </button>
               </div>
               <input
@@ -352,7 +352,7 @@ export function ProjectDirectoryPicker({
                 onClick={() => void handleCreateProject()}
               >
                 <FolderPlus size={13} />
-                <span>{submitting ? 'Menyimpan...' : 'Simpan & Pilih Project'}</span>
+                <span>{submitting ? t('common.saving') : t('picker.saveAndSelect')}</span>
               </button>
             </div>
           )}
@@ -367,7 +367,7 @@ export function ProjectDirectoryPicker({
               }}
             >
               <FolderX size={14} aria-hidden="true" />
-              <span>No Project (Home ~)</span>
+              <span>{t('picker.noProjectHome')}</span>
               {isNoProject && <Check size={14} className="project-opt-check" aria-hidden="true" />}
             </button>
 

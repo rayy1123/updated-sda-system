@@ -149,7 +149,7 @@ function getTickColor(index: number, total: number, activeCount: number): string
 
 export function LoginPage() {
   const login = useAppStore((s) => s.login);
-  const { t } = useI18n();
+  const { t, tRole } = useI18n();
   const navigate = useAppStore((s) => s.navigate);
   const themeId = useAppStore((s) => s.themeId);
   const setTheme = useAppStore((s) => s.setTheme);
@@ -232,18 +232,18 @@ export function LoginPage() {
               ))}
             </div>
             <span className={`role-badge role-${activePreview.role}`}>
-              {activePreview.label}
+              {tRole(activePreview.role)}
             </span>
           </div>
 
           <div className="login-preview-identity">
             <img
               src={ROLE_LOGO_PATHS[activePreview.role]}
-              alt={`Logo ${activePreview.label}`}
+              alt={`Logo ${tRole(activePreview.role)}`}
               className="role-logo-lg"
             />
             <div>
-              <h2 className="nx-team-title">{activePreview.label} Workspace</h2>
+              <h2 className="nx-team-title">{tRole(activePreview.role)}</h2>
               <p className="nx-team-sub">
                 Akun: <code>{activePreview.username}</code> · {activePreview.desc}
               </p>
@@ -306,9 +306,9 @@ export function LoginPage() {
             onClick={() => void doLogin(activePreview.username, activePreview.password)}
           >
             <div>
-              <strong>{t('login.quickDemoPrefix')} {activePreview.label}</strong>
+              <strong>{t('login.quickDemoPrefix')} {tRole(activePreview.role)}</strong>
               <div>
-                <span>1-Klik Demo · {activePreview.username}</span>
+                <span>@{activePreview.username}</span>
               </div>
             </div>
             <ArrowRight size={18} />
@@ -352,7 +352,7 @@ export function LoginPage() {
                 <h1 id="login-title" className="login-title">
                   {t('login.title')}
                 </h1>
-                <span className="pill-badge">Dummy Mode</span>
+                <span className="pill-badge">{t('common.dummyMode')}</span>
               </div>
               <p className="login-subtitle">
                 {t('login.subtitle')}
@@ -430,7 +430,7 @@ export function LoginPage() {
           <div className="quick-login-section">
             <div className="quick-login-heading">
               <Shield size={13} aria-hidden="true" />
-              <span>Quick Demo Login (Hover untuk Preview, Klik untuk Masuk)</span>
+              <span>{t('login.quickDemoHint')}</span>
             </div>
             <div className="quick-login-grid quick-login-grid-3">
               {QUICK_DEMO_ACCOUNTS.map((acc) => {
@@ -456,7 +456,7 @@ export function LoginPage() {
                           className="role-logo-sm"
                           aria-hidden="true"
                         />
-                        <span className="quick-login-role">{acc.label}</span>
+                        <span className="quick-login-role">{tRole(acc.role)}</span>
                       </span>
                       <span className="task-code">{acc.badge}</span>
                     </div>

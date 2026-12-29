@@ -18,11 +18,13 @@ import {
 } from 'lucide-react';
 import { ProjectDirectoryPicker } from '../../../shared/components/ProjectDirectoryPicker';
 import { SESSION_NAME_REGEX } from '../../../shared/config/constants';
+import { useI18n } from '../../../shared/i18n/languages';
 import { ApiError } from '../../../shared/services/mockApi';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import type { AiCliId, TerminalMode } from '../../../shared/types';
 
 export function CreateSessionModal() {
+  const { t } = useI18n();
   const isOpen = useAppStore((s) => s.createModalOpen);
   const initialNodeId = useAppStore((s) => s.createModalNodeId);
   const nodes = useAppStore((s) => s.nodes);
@@ -151,7 +153,7 @@ export function CreateSessionModal() {
                 <Plus size={18} />
               </span>
               <h2 id="create-session-title" className="modal-title">
-                Buat Sesi Terminal / AI Agent Baru
+                {t('modal.sessionTitle')}
               </h2>
             </div>
             <button
@@ -168,7 +170,7 @@ export function CreateSessionModal() {
           <form className="create-session-form" onSubmit={handleSubmit} noValidate>
             <div className="field">
               <label htmlFor="modal-node-select" className="field-label">
-                <Server size={12} aria-hidden="true" /> PC Target
+                <Server size={12} aria-hidden="true" /> {t('modal.sessionPcLabel')}
               </label>
               <select
                 id="modal-node-select"
@@ -192,8 +194,8 @@ export function CreateSessionModal() {
             </div>
 
             <div className="field">
-              <span className="field-label">Mode Terminal</span>
-              <div className="mode-card-grid" role="radiogroup" aria-label="Mode terminal">
+              <span className="field-label">{t('modal.sessionModeLabel')}</span>
+              <div className="mode-card-grid" role="radiogroup" aria-label={t('modal.sessionModeLabel')}>
                 <button
                   type="button"
                   role="radio"
@@ -203,12 +205,9 @@ export function CreateSessionModal() {
                 >
                   <div className="mode-choice-head">
                     <Terminal size={15} aria-hidden="true" />
-                    <strong>tmux &amp; AI Agents</strong>
+                    <strong>{t('dock.tmuxAgents')}</strong>
                   </div>
-                  <span>
-                    Persisten di OS (tahan tutup tab &amp; logout). Cocok untuk AI CLI &amp;
-                    server dev.
-                  </span>
+                  <span>{t('term.tmuxDesc')}</span>
                 </button>
 
                 <button
@@ -220,12 +219,9 @@ export function CreateSessionModal() {
                 >
                   <div className="mode-choice-head">
                     <SquareTerminal size={15} aria-hidden="true" />
-                    <strong>Plain Bash Shell</strong>
+                    <strong>{t('dock.plainShell')}</strong>
                   </div>
-                  <span>
-                    Bash/Zsh biasa tanpa tmux. Tetap hidup saat refresh/logout hingga Anda ketik{' '}
-                    <code>exit</code> atau menutupnya.
-                  </span>
+                  <span>{t('term.bashDesc')}</span>
                 </button>
               </div>
             </div>
@@ -233,13 +229,13 @@ export function CreateSessionModal() {
             <div className="form-grid-2">
               <div className="field">
                 <label htmlFor="modal-session-name" className="field-label">
-                  Nama Terminal
+                  {t('modal.sessionNameLabel')}
                 </label>
                 <input
                   ref={nameInputRef}
                   id="modal-session-name"
                   className="text-input mono-input"
-                  placeholder={mode === 'tmux' ? 'mis. claude-api' : 'mis. quick-check'}
+                  placeholder={mode === 'tmux' ? 'claude-api' : 'quick-check'}
                   value={name}
                   onChange={(e) => {
                     setName(e.target.value);
@@ -254,7 +250,7 @@ export function CreateSessionModal() {
 
               <div className="field">
                 <label htmlFor="modal-session-cwd" className="field-label">
-                  <Folder size={12} aria-hidden="true" /> Project / Working Directory
+                  <Folder size={12} aria-hidden="true" /> {t('modal.taskDirLabel')}
                 </label>
                 <ProjectDirectoryPicker
                   inputId="modal-session-cwd"
@@ -270,13 +266,12 @@ export function CreateSessionModal() {
             {mode === 'tmux' && selectedNode && (
               <div className="field">
                 <label htmlFor="modal-startup-cmd" className="field-label">
-                  <Sparkles size={12} aria-hidden="true" /> Perintah Awal / Startup Command
-                  (Opsional)
+                  <Sparkles size={12} aria-hidden="true" /> {t('modal.sessionCmdLabel')}
                 </label>
                 <input
                   id="modal-startup-cmd"
                   className="text-input mono-input"
-                  placeholder="Kosongkan untuk shell biasa, atau ketik mis. claude / npm run dev"
+                  placeholder="claude / gemini / npm run dev"
                   value={startupCommand}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -304,7 +299,7 @@ export function CreateSessionModal() {
                         onClick={() => handleSelectPreset('shell', '')}
                       >
                         <Terminal size={11} aria-hidden="true" />
-                        <span>Shell Kosong</span>
+                        <span>{t('modal.sessionEmptyShell')}</span>
                       </button>
                       {selectedNode.installedClis.map((cli) => (
                         <button
@@ -343,7 +338,7 @@ export function CreateSessionModal() {
                 onClick={closeCreateModal}
                 disabled={submitting}
               >
-                Batal
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
@@ -351,7 +346,7 @@ export function CreateSessionModal() {
                 disabled={submitting || !selectedNode || selectedNode.status !== 'online'}
               >
                 <Plus size={15} />
-                <span>{submitting ? 'Membuka...' : 'Buat & Buka Terminal'}</span>
+                <span>{submitting ? t('common.saving') : t('modal.sessionSubmit')}</span>
               </button>
             </div>
           </form>

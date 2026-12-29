@@ -35,7 +35,6 @@ import {
   canAccessTerminal,
   CLI_LOGO_PATHS,
   isManagerRole,
-  ROLE_LABELS,
   ROLE_LOGO_PATHS,
 } from '../../shared/config/constants';
 import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
@@ -191,7 +190,7 @@ function CpuRingGauge({ percent, label, size = 60 }: RingGaugeProps) {
 }
 
 export function DashboardView() {
-  const { t, locale } = useI18n();
+  const { t, tRole, locale } = useI18n();
   const user = useAppStore((s) => s.user);
   const nodes = useAppStore((s) => s.nodes);
   const sessions = useAppStore((s) => s.sessions);
@@ -405,7 +404,7 @@ export function DashboardView() {
                     className="flag-role-logo"
                     aria-hidden="true"
                   />
-                  <span>{ROLE_LABELS[user.role]}</span>
+                  <span>{tRole(user.role)}</span>
                   <span className="flag-sub-tag">@{user.username}</span>
                   <ChevronDown
                     size={13}
@@ -419,7 +418,7 @@ export function DashboardView() {
                 type="button"
                 className="dash-flag-btn is-sync"
                 onClick={() => {
-                  setLastSync(new Date().toLocaleTimeString('id-ID'));
+                  setLastSync(new Date().toLocaleTimeString(locale));
                   void refreshAllData();
                 }}
                 disabled={nodesLoading}
@@ -471,7 +470,7 @@ export function DashboardView() {
                 />
                 <div className="dash-role-drawer-copy">
                   <strong>
-                    {user.displayName} · {ROLE_LABELS[user.role]}
+                    {user.displayName} · {tRole(user.role)}
                   </strong>
                   <span>
                     {user.role === 'superadmin'

@@ -7,12 +7,12 @@
 
 import { useState } from 'react';
 import { FileText, RefreshCw } from 'lucide-react';
-import { ROLE_LABELS, ROLE_LOGO_PATHS } from '../../shared/config/constants';
+import { ROLE_LOGO_PATHS } from '../../shared/config/constants';
 import { useI18n } from '../../shared/i18n/languages';
 import { useAppStore } from '../../shared/store/useAppStore';
 
 export function AuditView() {
-  const { t, locale } = useI18n();
+  const { t, tRole, locale } = useI18n();
   const auditLogs = useAppStore((s) => s.auditLogs);
   const auditLoading = useAppStore((s) => s.auditLoading);
   const refreshAuditLogs = useAppStore((s) => s.refreshAuditLogs);
@@ -109,7 +109,7 @@ export function AuditView() {
                           />
                           <code>{entry.actorUsername}</code>
                           <span className={`role-badge role-${entry.actorRole}`}>
-                            {ROLE_LABELS[entry.actorRole]}
+                            {tRole(entry.actorRole)}
                           </span>
                         </div>
                       </td>

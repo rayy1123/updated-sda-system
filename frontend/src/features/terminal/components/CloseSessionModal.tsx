@@ -8,9 +8,11 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Trash2, TriangleAlert, Unplug, X } from 'lucide-react';
 import { isEngineerRole, isManagerRole } from '../../../shared/config/constants';
+import { useI18n } from '../../../shared/i18n/languages';
 import { useAppStore } from '../../../shared/store/useAppStore';
 
 export function CloseSessionModal() {
+  const { t } = useI18n();
   const user = useAppStore((s) => s.user);
   const nodes = useAppStore((s) => s.nodes);
   const sessions = useAppStore((s) => s.sessions);
@@ -89,7 +91,7 @@ export function CloseSessionModal() {
                 <TriangleAlert size={18} />
               </span>
               <h2 id="close-modal-title" className="modal-title">
-                {isTmux ? 'Tutup Sesi tmux?' : 'Tutup Tab Plain Bash?'}
+                {isTmux ? t('modal.closeTmuxTitle') : t('modal.closeBashTitle')}
               </h2>
             </div>
             <button
@@ -150,7 +152,7 @@ export function CloseSessionModal() {
               onClick={closeCloseModal}
               disabled={killing}
             >
-              Batal
+              {t('common.cancel')}
             </button>
             {isTmux && (
               <button
@@ -160,7 +162,7 @@ export function CloseSessionModal() {
                 disabled={killing}
               >
                 <Unplug size={15} />
-                <span>Detach (Tutup Tab Saja)</span>
+                <span>{t('modal.detachOnly')}</span>
               </button>
             )}
             <button
@@ -168,19 +170,15 @@ export function CloseSessionModal() {
               className="btn btn-danger"
               onClick={() => void handleKill()}
               disabled={killing || !canKill}
-              title={
-                canKill
-                  ? 'Hapus sesi secara permanen'
-                  : 'Tidak memiliki izin Kill untuk sesi user lain'
-              }
+              title={canKill ? t('modal.killPerm') : t('common.readOnly')}
             >
               <Trash2 size={15} />
               <span>
                 {killing
-                  ? 'Menghapus...'
+                  ? t('common.saving')
                   : isTmux
-                    ? 'Kill (Hapus Permanen)'
-                    : 'Tutup Terminal'}
+                    ? t('modal.killPerm')
+                    : t('modal.closeTerm')}
               </span>
             </button>
           </div>

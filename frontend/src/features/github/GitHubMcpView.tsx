@@ -23,7 +23,6 @@ import {
 import {
   canAccessTerminal,
   isManagerRole,
-  ROLE_LABELS,
   ROLE_LOGO_PATHS,
 } from '../../shared/config/constants';
 import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
@@ -42,14 +41,14 @@ const PR_STATUS_KEYS: Record<GitHubPrStatus, TranslationKey> = {
   closed: 'pr.closed',
 };
 
-const MERGE_LABELS: Record<GitHubMergeStrategy, string> = {
-  squash: 'Squash & Merge',
-  merge: 'Merge Commit',
-  rebase: 'Rebase & Merge',
+const MERGE_KEYS: Record<GitHubMergeStrategy, TranslationKey> = {
+  squash: 'merge.squash',
+  merge: 'merge.merge',
+  rebase: 'merge.rebase',
 };
 
 export function GitHubMcpView() {
-  const { t } = useI18n();
+  const { t, tRole } = useI18n();
   const user = useAppStore((s) => s.user);
   const nodes = useAppStore((s) => s.nodes);
   const projects = useAppStore((s) => s.projects);
@@ -333,9 +332,9 @@ export function GitHubMcpView() {
                       setDefaultStrategy(e.target.value as GitHubMergeStrategy)
                     }
                   >
-                    <option value="squash">Squash &amp; Merge</option>
-                    <option value="merge">Merge Commit</option>
-                    <option value="rebase">Rebase &amp; Merge</option>
+                    <option value="squash">{t('merge.squash')}</option>
+                    <option value="merge">{t('merge.merge')}</option>
+                    <option value="rebase">{t('merge.rebase')}</option>
                   </select>
                 </div>
               </div>
@@ -538,9 +537,9 @@ export function GitHubMcpView() {
                               })
                             }
                           >
-                            <option value="squash">Squash</option>
-                            <option value="merge">Merge Commit</option>
-                            <option value="rebase">Rebase</option>
+                            <option value="squash">{t('merge.squash')}</option>
+                            <option value="merge">{t('merge.merge')}</option>
+                            <option value="rebase">{t('merge.rebase')}</option>
                           </select>
                         ) : (
                           <code>{repo.mergeStrategy.toUpperCase()}</code>
@@ -748,7 +747,7 @@ export function GitHubMcpView() {
                           aria-hidden="true"
                         />
                         <span>
-                          @{pr.authorUsername} ({ROLE_LABELS[pr.authorRole]})
+                          @{pr.authorUsername} ({tRole(pr.authorRole)})
                         </span>
                       </span>
                       <span className="gh-branch-flow">
@@ -785,8 +784,8 @@ export function GitHubMcpView() {
                         disabled={!canMerge}
                         title={
                           !canMerge
-                            ? 'Butuh approval Reviewer atau Superadmin sebelum Merge'
-                            : MERGE_LABELS[repoRule?.mergeStrategy ?? 'squash']
+                            ? 'PR Review'
+                            : t(MERGE_KEYS[repoRule?.mergeStrategy ?? 'squash'])
                         }
                         onClick={() =>
                           void mergePullRequest(pr.id, repoRule?.mergeStrategy)
@@ -794,7 +793,7 @@ export function GitHubMcpView() {
                       >
                         <GitMerge size={14} />
                         <span>
-                          {MERGE_LABELS[repoRule?.mergeStrategy ?? 'squash']}
+                          {t(MERGE_KEYS[repoRule?.mergeStrategy ?? 'squash'])}
                         </span>
                       </button>
                     )}

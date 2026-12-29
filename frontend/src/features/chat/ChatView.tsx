@@ -17,7 +17,6 @@ import {
 import {
   canAccessTerminal,
   isManagerRole,
-  ROLE_LABELS,
   ROLE_LOGO_PATHS,
 } from '../../shared/config/constants';
 import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
@@ -34,10 +33,22 @@ const CHAT_CATEGORY_KEYS: Record<ChatProgressCategory, TranslationKey> = {
   github: 'cat.github',
 };
 
+const CHAT_GRP_DESC_KEYS: Record<string, TranslationKey> = {
+  'grp-general': 'chat.grpDesc.general',
+  'grp-dev': 'chat.grpDesc.dev',
+  'grp-qa': 'chat.grpDesc.qa',
+  'grp-cicd': 'chat.grpDesc.cicd',
+};
+
+const CHAT_SEED_MSG_KEYS: Record<string, TranslationKey> = {
+  'msg-1': 'chat.seedMsg.msg-1',
+  'msg-2': 'chat.seedMsg.msg-2',
+};
+
 const MESSAGE_TAGS = ['', 'Progress Update', 'Ready for QA', 'Blocker', 'Release'];
 
 export function ChatView() {
-  const { t, locale } = useI18n();
+  const { t, tRole, locale } = useI18n();
   const user = useAppStore((s) => s.user);
   const chatGroups = useAppStore((s) => s.chatGroups);
   const chatMessages = useAppStore((s) => s.chatMessages);
@@ -115,7 +126,7 @@ export function ChatView() {
               onClick={() => setOnlyNotifications((prev) => !prev)}
             >
               <Bell size={12} aria-hidden="true" />
-              <span>{onlyNotifications ? t('common.all') : 'Progress Bot'}</span>
+              <span>{onlyNotifications ? t('common.all') : t('chat.filterBotBtn')}</span>
             </button>
 
             {isMgr && (
@@ -158,7 +169,11 @@ export function ChatView() {
                         <span className="chat-unread-pill">{group.unreadCount}</span>
                       )}
                     </div>
-                    <span className="chat-group-desc">{group.description}</span>
+                    <span className="chat-group-desc">
+                      {CHAT_GRP_DESC_KEYS[group.id]
+                        ? t(CHAT_GRP_DESC_KEYS[group.id])
+                        : group.description}
+                    </span>
                   </button>
                 );
               })}
@@ -177,7 +192,11 @@ export function ChatView() {
                         {t('chat.messagesCount', { count: visibleMessages.length })}
                       </span>
                     </div>
-                    <p>{activeGroup.description}</p>
+                    <p>
+                      {CHAT_GRP_DESC_KEYS[activeGroup.id]
+                        ? t(CHAT_GRP_DESC_KEYS[activeGroup.id])
+                        : activeGroup.description}
+                    </p>
                   </div>
 
                   <div className="chat-auto-tags" title="Event progress otomatis ke grup ini">
@@ -225,18 +244,30 @@ export function ChatView() {
                                   aria-hidden="true"
                                 />
                                 <span className={`role-badge role-${msg.senderRole}`}>
-                                  {ROLE_LABELS[msg.senderRole]}
+                                  {tRole(msg.senderRole)}
                                 </span>
                                 <code className="chat-actor-code">{msg.senderUsername}</code>
                               </div>
                               <span className="chat-time">{timeStr}</span>
                             </div>
 
-                            <p className="chat-event-body">{msg.content}</p>
+                            <p className="chat-event-body">
+                              {CHAT_SEED_MSG_KEYS[msg.id]
+                                ? t(CHAT_SEED_MSG_KEYS[msg.id])
+                                : msg.content}
+                            </p>
 
                             {(msg.refLabel || msg.refView) && (
                               <div className="chat-event-foot">
-                                {msg.refLabel && <span className="task-code">{msg.refLabel}</span>}
+                                {msg.refLabel && (
+                                  <span className="task-code">
+                                    {msg.refLabel === 'Setup PC & tmux'
+                                      ? t('nav.nodes')
+                                      : msg.refLabel === 'Task Board'
+                                        ? t('nav.taskBoard')
+                                        : msg.refLabel}
+                                  </span>
+                                )}
                                 {msg.refView && (
                                   <button
                                     type="button"
@@ -268,13 +299,21 @@ export function ChatView() {
                             />
                             <span className="chat-msg-author">{msg.senderDisplayName}</span>
                             <span className={`role-badge role-${msg.senderRole}`}>
-                              {ROLE_LABELS[msg.senderRole]}
+                              {tRole(msg.senderRole)}
                             </span>
                             {msg.tag && <span className="mini-tag">{msg.tag}</span>}
-                            {msg.refLabel && <span className="task-code">{msg.refLabel}</span>}
+                            {msg.refLabel && (
+                              <span className="task-code">
+                                {msg.refLabel === 'Task Board' ? t('nav.taskBoard') : msg.refLabel}
+                              </span>
+                            )}
                             <span className="chat-time">{timeStr}</span>
                           </div>
-                          <p className="chat-msg-content">{msg.content}</p>
+                          <p className="chat-msg-content">
+                            {CHAT_SEED_MSG_KEYS[msg.id]
+                              ? t(CHAT_SEED_MSG_KEYS[msg.id])
+                              : msg.content}
+                          </p>
                         </article>
                       );
                     })
@@ -284,10 +323,7 @@ export function ChatView() {
 
                 <form className="chat-composer" onSubmit={handleSend}>
                   {isViewer ? (
-                    <div className="chat-readonly-note">
-                      Role <strong>Viewer</strong> hanya dapat membaca perkembangan project di
-                      Company Chat (read-only).
-                    </div>
+                    <div className="chat-readonly-note">{t('chat.viewerNote')}</div>
                   ) : (
                     <>
                       <div className="chat-composer-meta">
@@ -342,7 +378,7 @@ export function ChatView() {
                 </form>
               </>
             ) : (
-              <div className="empty-panel">Pilih grup chat di sebelah kiri.</div>
+              <div className="empty-panel">{t('chat.pickGroupEmpty')}</div>
             )}
           </section>
         </div>

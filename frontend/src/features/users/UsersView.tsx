@@ -7,14 +7,14 @@
 
 import { useState, type SyntheticEvent } from 'react';
 import { Shield, UserPlus, Users } from 'lucide-react';
-import { ROLE_LABELS, ROLE_LOGO_PATHS } from '../../shared/config/constants';
+import { ROLE_LOGO_PATHS } from '../../shared/config/constants';
 import { useI18n } from '../../shared/i18n/languages';
 import { ApiError } from '../../shared/services/mockApi';
 import { useAppStore } from '../../shared/store/useAppStore';
 import type { UserRole } from '../../shared/types';
 
 export function UsersView() {
-  const { t } = useI18n();
+  const { t, tRole } = useI18n();
   const currentUser = useAppStore((s) => s.user);
   const users = useAppStore((s) => s.users);
   const nodes = useAppStore((s) => s.nodes);
@@ -152,7 +152,7 @@ export function UsersView() {
                 >
                   {availableRoles.map((r) => (
                     <option key={r} value={r}>
-                      {ROLE_LABELS[r]}
+                      {tRole(r)}
                     </option>
                   ))}
                 </select>
@@ -254,13 +254,13 @@ export function UsersView() {
                           >
                             {availableRoles.map((r) => (
                               <option key={r} value={r}>
-                                {ROLE_LABELS[r]}
+                                {tRole(r)}
                               </option>
                             ))}
                           </select>
                         ) : (
                           <span className={`role-badge role-${u.role}`}>
-                            {ROLE_LABELS[u.role]}
+                            {tRole(u.role)}
                           </span>
                         )}
                       </td>

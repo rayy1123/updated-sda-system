@@ -27,13 +27,11 @@ import {
 import {
   canAccessTerminal,
   isManagerRole,
-  ROLE_LABELS,
   ROLE_LOGO_PATHS,
-  TASK_PRIORITY_LABELS,
 } from '../../shared/config/constants';
 import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
 import { useAppStore } from '../../shared/store/useAppStore';
-import type { TaskStatus, TeamTask, UserRole } from '../../shared/types';
+import type { TaskPriority, TaskStatus, TeamTask, UserRole } from '../../shared/types';
 import { CreateTaskModal } from './CreateTaskModal';
 
 const TASK_STATUS_KEYS: Record<TaskStatus, TranslationKey> = {
@@ -43,10 +41,17 @@ const TASK_STATUS_KEYS: Record<TaskStatus, TranslationKey> = {
   done: 'taskStatus.done',
 };
 
+const TASK_PRIORITY_KEYS: Record<TaskPriority, TranslationKey> = {
+  urgent: 'priority.urgent',
+  high: 'priority.high',
+  medium: 'priority.medium',
+  low: 'priority.low',
+};
+
 const BOARD_COLUMN_IDS: TaskStatus[] = ['todo', 'in_progress', 'in_review', 'done'];
 
 export function TasksView() {
-  const { t } = useI18n();
+  const { t, tRole } = useI18n();
   const user = useAppStore((s) => s.user);
   const nodes = useAppStore((s) => s.nodes);
   const sessions = useAppStore((s) => s.sessions);
@@ -122,7 +127,7 @@ export function TasksView() {
           <div className="task-code-group">
             <span className="task-code">{task.code}</span>
             <span className={`priority-pill prio-${task.priority}`}>
-              {TASK_PRIORITY_LABELS[task.priority]}
+              {t(TASK_PRIORITY_KEYS[task.priority])}
             </span>
             {isMine && <span className="mini-tag">{t('tasks.youTag')}</span>}
           </div>
@@ -156,8 +161,8 @@ export function TasksView() {
             }
             title={
               roleFilter === task.targetRole
-                ? `Tampilkan semua role`
-                : `Filter task khusus ${ROLE_LABELS[task.targetRole]}`
+                ? t('tasks.allRoles')
+                : tRole(task.targetRole)
             }
           >
             <img
@@ -166,7 +171,7 @@ export function TasksView() {
               className="task-role-logo"
               aria-hidden="true"
             />
-            <span>{ROLE_LABELS[task.targetRole]}</span>
+            <span>{tRole(task.targetRole)}</span>
           </button>
           <span className="task-assignee">
             <User size={11} aria-hidden="true" />
@@ -218,7 +223,7 @@ export function TasksView() {
             <input
               type="text"
               className="text-input"
-              placeholder="Catatan QA / progress..."
+              placeholder={t('tasks.qaNotePlaceholder')}
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
             />
@@ -228,14 +233,14 @@ export function TasksView() {
                 className="btn btn-secondary btn-sm"
                 onClick={() => setNoteEditingId(null)}
               >
-                Batal
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => saveNote(task.id)}
               >
-                Simpan
+                {t('common.save')}
               </button>
             </div>
           </div>
@@ -296,7 +301,7 @@ export function TasksView() {
                   onClick={() => void updateTask(task.id, { status: 'done' })}
                 >
                   <CheckCircle2 size={12} />
-                  <span>Approve</span>
+                  <span>{t('common.approve')}</span>
                 </button>
               </>
             )}
@@ -308,7 +313,7 @@ export function TasksView() {
                 onClick={() => void updateTask(task.id, { status: 'todo' })}
               >
                 <RotateCcw size={12} />
-                <span>Reopen</span>
+                <span>{t('common.reopen')}</span>
               </button>
             )}
 
@@ -440,10 +445,10 @@ export function TasksView() {
             aria-label="Filter role target task"
           >
             <option value="all">{t('tasks.allRoles')}</option>
-            <option value="frontend">Frontend</option>
-            <option value="backend">Backend</option>
-            <option value="qa">QA Engineer</option>
-            <option value="developer">Developer</option>
+            <option value="frontend">{tRole('frontend')}</option>
+            <option value="backend">{tRole('backend')}</option>
+            <option value="qa">{tRole('qa')}</option>
+            <option value="developer">{tRole('developer')}</option>
           </select>
         </section>
 
@@ -512,7 +517,7 @@ export function TasksView() {
                           </td>
                           <td>
                             <span className={`role-badge role-${task.targetRole}`}>
-                              {ROLE_LABELS[task.targetRole]}
+                              {tRole(task.targetRole)}
                             </span>{' '}
                             <code>{task.assigneeUsername}</code>
                           </td>
