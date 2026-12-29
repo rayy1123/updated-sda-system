@@ -1,6 +1,6 @@
 /**
- * Created by Muhamad Syafii
- * 29/12/2026 - muhamadsyafii4@gmail.com
+ * Created by Rayvanes Arrasyid
+ * 29/12/2026 - rayvanesarrasyid@gmail.com
  * Copyright (c) 2026.
  * All Rights Reserved
  */
@@ -1756,7 +1756,7 @@ export const VIEWS_DICTIONARY = {
   'role.backend': {
     id: 'Backend',
     en: 'Backend',
-    jp: '백엔드',
+    jp: 'バックエンド',
     kr: '백엔드',
     zh: '后端开发',
     de: 'Backend',

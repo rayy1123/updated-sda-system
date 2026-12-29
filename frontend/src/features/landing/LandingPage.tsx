@@ -5,7 +5,7 @@
  * All Rights Reserved
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,6 +19,8 @@ import {
   Lock,
   MessageSquare,
   Moon,
+  Pause,
+  Play,
   Plus,
   Rocket,
   Server,
@@ -34,80 +36,70 @@ import {
   TERMINAL_THEMES,
 } from '../../shared/config/constants';
 import { LanguageSwitcher } from '../../shared/components/LanguageSwitcher';
-import { useI18n } from '../../shared/i18n/languages';
+import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
 import { usePwaInstall } from '../../shared/pwa/registerPwa';
 import { useAppStore } from '../../shared/store/useAppStore';
+import type { UserRole } from '../../shared/types';
 
 interface SprintItem {
   id: string;
   code: string;
-  title: string;
-  env: string;
+  titleKey: TranslationKey;
   done: boolean;
 }
 
 const INITIAL_SPRINT_ITEMS: SprintItem[] = [
-  {
-    id: 'sp-1',
-    code: 'SDA-101',
-    title: 'Setup PC-1 & tmux-1 Frontend Workspace',
-    env: 'PC-1 · tmux-1',
-    done: true,
-  },
-  {
-    id: 'sp-2',
-    code: 'SDA-102',
-    title: 'WebSocket PTY & Role RBAC Guard',
-    env: 'PC-2 · tmux-1',
-    done: false,
-  },
-  {
-    id: 'sp-3',
-    code: 'SDA-103',
-    title: 'Verifikasi E2E Staging & Rate Limit',
-    env: 'PC-3 · tmux-qa-1',
-    done: true,
-  },
-  {
-    id: 'sp-4',
-    code: 'PIPE-042',
-    title: 'CI → Staging → Production Deploy Gate',
-    env: 'CI/CD · QA Sign-off',
-    done: false,
-  },
+  { id: 'sp-1', code: 'SDA-101', titleKey: 'lp.bento.itemSp1', done: true },
+  { id: 'sp-2', code: 'SDA-102', titleKey: 'lp.bento.itemSp2', done: false },
+  { id: 'sp-3', code: 'SDA-103', titleKey: 'lp.bento.itemSp3', done: true },
+  { id: 'sp-4', code: 'PIPE-042', titleKey: 'lp.bento.itemSp4', done: false },
+];
+
+const INITIAL_CICD_ITEMS: SprintItem[] = [
+  { id: 'ci-1', code: 'CI-01', titleKey: 'lp.bento.itemCi1', done: true },
+  { id: 'ci-2', code: 'STG-02', titleKey: 'lp.bento.itemCi2', done: true },
+  { id: 'ci-3', code: 'PRD-03', titleKey: 'lp.bento.itemCi3', done: false },
+  { id: 'ci-4', code: 'BOT-04', titleKey: 'lp.bento.itemCi4', done: false },
+];
+
+const INITIAL_CHAT_ITEMS: SprintItem[] = [
+  { id: 'ch-1', code: '#qa', titleKey: 'lp.bento.itemCh1', done: false },
+  { id: 'ch-2', code: '#dev', titleKey: 'lp.bento.itemCh2', done: false },
+  { id: 'ch-3', code: '#cicd', titleKey: 'lp.bento.itemCh3', done: true },
+  { id: 'ch-4', code: '#gen', titleKey: 'lp.bento.itemCh4', done: true },
 ];
 
 const WORKFLOW_STEPS = [
   {
     step: '01',
     icon: Server,
-    role: 'Superadmin',
-    title: 'Setup PC-1..N & Slot tmux-1..N',
-    desc: 'Daftarkan server PC ke Server Pool dan siapkan slot tmux lengkap dengan auto-scan AI CLI.',
+    roleKey: 'role.superadmin' as TranslationKey,
+    titleKey: 'lp.wf.s1Title' as TranslationKey,
+    descKey: 'lp.wf.s1Desc' as TranslationKey,
     progress: 25,
   },
   {
     step: '02',
     icon: ListChecks,
-    role: 'Project Manager',
-    title: 'Assign Task ke PC yang Tersedia',
-    desc: 'PM membuat task untuk Frontend, Backend, atau QA lalu mengikatnya ke server PC & slot tmux.',
+    roleKey: 'role.project_manager' as TranslationKey,
+    titleKey: 'lp.wf.s2Title' as TranslationKey,
+    descKey: 'lp.wf.s2Desc' as TranslationKey,
     progress: 52,
   },
   {
     step: '03',
     icon: GitBranch,
-    role: 'CI/CD Pipeline',
-    title: 'CI → Staging → Production Deploy',
-    desc: 'Continuous Integration di server build, deploy ke Staging PC-3, dan approval Deploy Production.',
+    roleKey: 'nav.cicd' as TranslationKey,
+    titleKey: 'lp.wf.s3Title' as TranslationKey,
+    descKey: 'lp.wf.s3Desc' as TranslationKey,
     progress: 79,
   },
   {
     step: '04',
     icon: MessageSquare,
-    role: 'Company Chat',
-    title: 'Notifikasi Progress Otomatis ke Grup',
-    desc: 'Setiap progres task, hasil QA staging, hingga status deploy langsung masuk ke grup Company Chat.',
+    roleKey: 'nav.chat' as TranslationKey,
+    titleKey: 'lp.wf.s4Title' as TranslationKey,
+    descKey: 'lp.wf.s4Desc' as TranslationKey,
     progress: 100,
   },
 ] as const;
@@ -115,56 +107,50 @@ const WORKFLOW_STEPS = [
 const CHAT_PREVIEW_MAP = {
   general: {
     group: '#company-general',
-    actor: 'sari_pm',
-    role: 'Project Manager',
+    roleKey: 'role.project_manager' as TranslationKey,
     time: '14:55',
-    msg: 'Task SDA-101 selesai di PC-1:tmux-1 dan sudah diteruskan ke antrean QA Staging.',
+    msgKey: 'lp.feat.chatMsgGeneral' as TranslationKey,
   },
   qa: {
     group: '#qa-staging',
-    actor: 'dani_qa',
-    role: 'QA Engineer',
+    roleKey: 'role.qa' as TranslationKey,
     time: '14:58',
-    msg: 'Smoke test Playwright pada PC-3:tmux-qa-1 lolos 18/18. PIPE-042 siap Approve Deploy.',
+    msgKey: 'lp.feat.chatMsgQa' as TranslationKey,
   },
   cicd: {
     group: '#ci-cd-releases',
-    actor: 'superadmin',
-    role: 'Superadmin',
+    roleKey: 'role.superadmin' as TranslationKey,
     time: '15:02',
-    msg: 'RELEASE: PIPE-042 (feat/task-board-ui) resmi DEPLOYED ke prod-web-01.',
+    msgKey: 'lp.feat.chatMsgCicd' as TranslationKey,
   },
 } as const;
 
 const ARCH_LAYERS = [
   {
-    id: 'portal',
-    title: 'Team Portal (Browser / PWA)',
-    sub: 'PM · FE · BE · QA',
-    detail:
-      'Antarmuka React 19 + TypeScript dengan pool terminal @xterm/xterm v6 di luar state React — 0 re-render saat streaming output terminal deras.',
+    id: 'portal' as const,
+    titleKey: 'lp.arch.l1Title' as TranslationKey,
+    subKey: 'lp.arch.l1Sub' as TranslationKey,
+    detailKey: 'lp.arch.l1Detail' as TranslationKey,
     metrics: [
       { k: 'PTY Re-renders', v: '0 / sec' },
       { k: 'Offline Ready', v: 'PWA + SW' },
     ],
   },
   {
-    id: 'hub',
-    title: 'SDA Rust Hub',
+    id: 'hub' as const,
+    titleKey: 'lp.arch.l2Title' as TranslationKey,
     sub: 'Tasks · CI/CD · Chat',
-    detail:
-      'Single-binary server Rust (Axum + SQLite embedded) yang mengatur Argon2id auth, RBAC tim, enkripsi kredensial AES-256-GCM, CI/CD, dan feed Company Chat.',
+    detailKey: 'lp.arch.l2Detail' as TranslationKey,
     metrics: [
       { k: 'Hub RAM Target', v: '~6.4 MB' },
       { k: 'Auth & Crypto', v: 'Argon2id' },
     ],
   },
   {
-    id: 'pool',
-    title: 'PC Pool (PC-1..N)',
+    id: 'pool' as const,
+    titleKey: 'lp.arch.l3Title' as TranslationKey,
     sub: 'tmux-1..N · AI CLIs',
-    detail:
-      'Node daemon ringan di tiap Ubuntu PC/VPS: outbound TLS ke Hub, telemetri CPU/RAM live, auto-scan PATH AI CLI, serta runner tmux + Plain Bash.',
+    detailKey: 'lp.arch.l3Detail' as TranslationKey,
     metrics: [
       { k: 'Persistence', v: 'tmux OS' },
       { k: 'CLI Auto-Scan', v: '6+ Agents' },
@@ -172,87 +158,89 @@ const ARCH_LAYERS = [
   },
 ] as const;
 
-const RBAC_EXPLORER = [
+const ARCH_SCENARIOS = [
+  {
+    id: 'task' as const,
+    labelKey: 'lp.arch.scTask' as TranslationKey,
+    focusLayer: 'hub' as const,
+    bridgeTop: 'POST /api/tasks · JWT + RBAC Guard',
+    bridgeBottom: 'Bind PC-1:tmux-1 · WebSocket',
+    trace: 'sari_pm (PM) → Rust Hub RBAC ✓ → bind SDA-101 → PC-1:tmux-1',
+  },
+  {
+    id: 'pty' as const,
+    labelKey: 'lp.arch.scPty' as TranslationKey,
+    focusLayer: 'portal' as const,
+    bridgeTop: 'WSS Binary Frames · 60 FPS xterm.js',
+    bridgeBottom: 'Outbound TLS Tunnel → tmux OS Pipe',
+    trace: '@xterm/xterm v6 (0 re-render) ⇄ Axum Relay ⇄ Claude Code @ PC-1',
+  },
+  {
+    id: 'cicd' as const,
+    labelKey: 'lp.arch.scCicd' as TranslationKey,
+    focusLayer: 'pool' as const,
+    bridgeTop: 'Approve Prod Deploy · dani_qa (QA)',
+    bridgeBottom: 'CI PC-1 → Staging PC-3 → Prod Rollout',
+    trace: 'PIPE-042 QA Staging ✓ → Prod Rollout ✓ → #ci-cd-releases',
+  },
+] as const;
+
+const RBAC_EXPLORER: readonly {
+  id: UserRole;
+  badge: string;
+  roleClass: string;
+  summaryKey: TranslationKey;
+  perms: readonly { labelKey: TranslationKey; endpoint: string; allowed: boolean }[];
+}[] = [
   {
     id: 'superadmin',
     badge: 'SA',
-    label: 'Superadmin',
     roleClass: 'role-superadmin',
-    summary: 'Kontrol penuh infrastruktur PC Pool, provisioning slot tmux, manajemen role tim, CI/CD, Company Chat, dan Audit Log global.',
+    summaryKey: 'lp.rbac.saSum',
     perms: [
-      { label: 'Setup PC-1..N & Slot tmux-1..N', allowed: true },
-      { label: 'Buat & Assign Task Tim', allowed: true },
-      { label: 'Akses Semua Terminal (tmux & Bash)', allowed: true },
-      { label: 'Approve Deploy Production & Grup Chat', allowed: true },
+      { labelKey: 'lp.rbac.saP1', endpoint: 'POST /api/nodes & /tmux', allowed: true },
+      { labelKey: 'lp.rbac.saP2', endpoint: 'POST /api/tasks', allowed: true },
+      { labelKey: 'lp.rbac.saP3', endpoint: 'WSS /ws/pty/:any', allowed: true },
+      { labelKey: 'lp.rbac.saP4', endpoint: 'POST /api/cicd/approve', allowed: true },
     ],
   },
   {
     id: 'project_manager',
     badge: 'PM',
-    label: 'Project Manager',
     roleClass: 'role-project_manager',
-    summary: 'Mengelola ritme sprint tim: membagi task terikat server PC tersedia, memantau progres Board, CI/CD, dan koordinasi grup Company Chat.',
+    summaryKey: 'lp.rbac.pmSum',
     perms: [
-      { label: 'Buat & Assign Task ke Server PC', allowed: true },
-      { label: 'Kelola Akun FE / BE / QA', allowed: true },
-      { label: 'Approve Deploy & Buat Grup Chat', allowed: true },
-      { label: 'Hapus / Register Node Baru', allowed: false },
+      { labelKey: 'lp.rbac.pmP1', endpoint: 'POST /api/tasks → PC-1..N', allowed: true },
+      { labelKey: 'lp.rbac.pmP2', endpoint: 'PATCH /api/users/matrix', allowed: true },
+      { labelKey: 'lp.rbac.pmP3', endpoint: 'POST /api/cicd/approve', allowed: true },
+      { labelKey: 'lp.rbac.pmP4', endpoint: 'DELETE /api/nodes/:id', allowed: false },
     ],
   },
   {
     id: 'frontend',
     badge: 'FE',
-    label: 'Frontend / Backend',
     roleClass: 'role-frontend',
-    summary: 'Langsung bekerja di PC & slot tmux yang dialokasikan tanpa tahu password SSH OS, menjalankan AI CLI, serta memicu build CI/CD.',
+    summaryKey: 'lp.rbac.engSum',
     perms: [
-      { label: 'Buka PC & tmux Task Terkait', allowed: true },
-      { label: 'Jalankan AI Coding Agent & Plain Bash', allowed: true },
-      { label: 'Trigger CI Build & Kirim ke QA', allowed: true },
-      { label: 'Kill Sesi Milik Rekan Lain', allowed: false },
+      { labelKey: 'lp.rbac.engP1', endpoint: 'WSS /ws/pty/own', allowed: true },
+      { labelKey: 'lp.rbac.engP2', endpoint: 'EXEC tmux + AI CLI', allowed: true },
+      { labelKey: 'lp.rbac.engP3', endpoint: 'POST /api/cicd/trigger', allowed: true },
+      { labelKey: 'lp.rbac.engP4', endpoint: 'DELETE /api/sessions/:other', allowed: false },
     ],
   },
   {
     id: 'qa',
     badge: 'QA',
-    label: 'QA Engineer',
     roleClass: 'role-qa',
-    summary: 'Memverifikasi task In Review pada server Staging PC-3 (tmux / Plain Bash), menulis catatan QA, dan menyetujui Production Deploy.',
+    summaryKey: 'lp.rbac.qaSum',
     perms: [
-      { label: 'Akses Server Staging & Logs', allowed: true },
-      { label: 'Approve Task ke Done / Revisi', allowed: true },
-      { label: 'Approve Production Deploy (CI/CD)', allowed: true },
-      { label: 'Ubah Konfigurasi Infrastruktur PC', allowed: false },
+      { labelKey: 'lp.rbac.qaP1', endpoint: 'WSS /ws/pty/staging-pc3', allowed: true },
+      { labelKey: 'lp.rbac.qaP2', endpoint: 'PATCH /api/tasks/:id/qa', allowed: true },
+      { labelKey: 'lp.rbac.qaP3', endpoint: 'POST /api/cicd/approve', allowed: true },
+      { labelKey: 'lp.rbac.qaP4', endpoint: 'PUT /api/nodes/network', allowed: false },
     ],
   },
-] as const;
-
-const ARCH_SCENARIOS = [
-  {
-    id: 'task' as const,
-    label: 'Assign Task',
-    focusLayer: 'hub' as const,
-    bridgeTop: 'POST /api/tasks · JWT + Role Guard',
-    bridgeBottom: 'Provision slot PC-1:tmux-1 · WebSocket',
-    trace: 'sari_pm (PM) → Rust Hub RBAC ✓ → bind SDA-101 ke PC-1:tmux-1',
-  },
-  {
-    id: 'pty' as const,
-    label: 'Stream PTY',
-    focusLayer: 'portal' as const,
-    bridgeTop: 'WSS Binary Frames · 60 FPS xterm.js',
-    bridgeBottom: 'Outbound mTLS Tunnel → tmux OS Pipe',
-    trace: '@xterm/xterm v6 (0 re-render) ⇄ Axum Relay ⇄ Claude Code @ PC-1',
-  },
-  {
-    id: 'cicd' as const,
-    label: 'Deploy CI/CD',
-    focusLayer: 'pool' as const,
-    bridgeTop: 'Approve Prod Deploy · dani_qa (QA)',
-    bridgeBottom: 'CI PC-1 → Staging PC-3 → Prod Rollout',
-    trace: 'PIPE-042 Lolos QA Staging → Prod Rollout ✓ → Broadcast Chat',
-  },
-] as const;
+];
 
 function getTickColor(index: number, total: number, activeCount: number): string | undefined {
   if (index >= activeCount) return undefined;
@@ -263,7 +251,7 @@ function getTickColor(index: number, total: number, activeCount: number): string
 }
 
 export function LandingPage() {
-  const { t } = useI18n();
+  const { t, tRole } = useI18n();
   const user = useAppStore((s) => s.user);
   const themeId = useAppStore((s) => s.themeId);
   const navigate = useAppStore((s) => s.navigate);
@@ -271,18 +259,8 @@ export function LandingPage() {
   const { canInstall, promptInstall } = usePwaInstall();
 
   const [sprintItems, setSprintItems] = useState<SprintItem[]>(INITIAL_SPRINT_ITEMS);
-  const [cicdTileItems, setCicdTileItems] = useState<SprintItem[]>([
-    { id: 'ci-1', code: 'CI-01', title: 'Rust Cargo Check & Vite Build @ PC-1', env: 'Passed · 24s', done: true },
-    { id: 'ci-2', code: 'STG-02', title: 'E2E RBAC & Staging Verify @ PC-3', env: 'Passed · 18s', done: true },
-    { id: 'ci-3', code: 'PRD-03', title: 'Production Rollout Approval Gate', env: 'QA Sign-off', done: false },
-    { id: 'ci-4', code: 'BOT-04', title: 'Broadcast Release Note → #ci-cd-releases', env: 'Auto Hook', done: false },
-  ]);
-  const [chatTileItems, setChatTileItems] = useState<SprintItem[]>([
-    { id: 'ch-1', code: '#qa', title: 'dani_qa: Smoke test PIPE-042 lolos di PC-3', env: '2m lalu', done: false },
-    { id: 'ch-2', code: '#dev', title: 'rina_fe: Task Board & tmux-1 siap di-review', env: '8m lalu', done: false },
-    { id: 'ch-3', code: '#cicd', title: 'Bot: CI Build a4f9c21 sukses di PC-1', env: '14m lalu', done: true },
-    { id: 'ch-4', code: '#gen', title: 'sari_pm: Alokasi PC-1..PC-3 sprint aktif', env: '1j lalu', done: true },
-  ]);
+  const [cicdTileItems, setCicdTileItems] = useState<SprintItem[]>(INITIAL_CICD_ITEMS);
+  const [chatTileItems, setChatTileItems] = useState<SprintItem[]>(INITIAL_CHAT_ITEMS);
   const [activeTile, setActiveTile] = useState<'cicd' | 'tmux' | 'chat'>('tmux');
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [demoDeployDone, setDemoDeployDone] = useState(false);
@@ -292,12 +270,37 @@ export function LandingPage() {
   const [chatChannel, setChatChannel] = useState<'general' | 'qa' | 'cicd'>('qa');
   const [activeArchId, setActiveArchId] = useState<'portal' | 'hub' | 'pool'>('hub');
   const [archScenarioId, setArchScenarioId] = useState<'task' | 'pty' | 'cicd'>('task');
-  const [activeRbacId, setActiveRbacId] = useState<
-    'superadmin' | 'project_manager' | 'frontend' | 'qa'
-  >('project_manager');
+  const [autoFlow, setAutoFlow] = useState(true);
+  const [activeRbacId, setActiveRbacId] = useState<UserRole>('project_manager');
+  const [selectedPermIdx, setSelectedPermIdx] = useState(0);
 
   const isLightMode = TERMINAL_THEMES[themeId].uiMode === 'light';
   const primaryAction = () => navigate(user ? 'portal' : 'login');
+
+  useEffect(() => {
+    if (!autoFlow) return;
+    const timer = window.setInterval(() => {
+      setArchScenarioId((prev) => {
+        const order = ['task', 'pty', 'cicd'] as const;
+        const nextId = order[(order.indexOf(prev) + 1) % order.length];
+        const nextScenario = ARCH_SCENARIOS.find((s) => s.id === nextId);
+        if (nextScenario) {
+          setActiveArchId(nextScenario.focusLayer);
+        }
+        return nextId;
+      });
+    }, 2600);
+    return () => window.clearInterval(timer);
+  }, [autoFlow]);
+
+  function openPortalWithRole(role: UserRole) {
+    try {
+      sessionStorage.setItem('sda.prefillRole', role);
+    } catch {
+      // Ignore storage error
+    }
+    navigate(user ? 'portal' : 'login');
+  }
 
   function toggleSprintItem(id: string) {
     if (activeTile === 'cicd') {
@@ -342,6 +345,7 @@ export function LandingPage() {
     ARCH_SCENARIOS.find((s) => s.id === archScenarioId) ?? ARCH_SCENARIOS[0];
   const activeRbac =
     RBAC_EXPLORER.find((r) => r.id === activeRbacId) ?? RBAC_EXPLORER[1];
+  const activePermProbe = activeRbac.perms[selectedPermIdx] ?? activeRbac.perms[0];
   const cicdStagePct = cicdStageIdx === 0 ? 35 : cicdStageIdx === 1 ? 68 : 100;
   const cicdActiveTicks = Math.round((cicdStagePct / 100) * 28);
 
@@ -362,11 +366,11 @@ export function LandingPage() {
             <img src="/sda-brand-logo.jpg" alt="Logo SDA" className="lp-logo" />
             <div className="lp-brand-text">
               <span className="lp-brand-name">SDA</span>
-              <span className="lp-brand-sub">Team Dev Workspace</span>
+              <span className="lp-brand-sub">{t('lp.brandSub')}</span>
             </div>
           </button>
 
-          <nav className="lp-nav-links" aria-label="Navigasi landing page">
+          <nav className="lp-nav-links" aria-label="Landing navigation">
             <a href="#workflow">{t('lp.navWorkflow')}</a>
             <a href="#features">{t('lp.navCapabilities')}</a>
             <a href="#architecture">{t('lp.navArchitecture')}</a>
@@ -380,8 +384,8 @@ export function LandingPage() {
               type="button"
               className="icon-btn"
               onClick={handleToggleTheme}
-              title={isLightMode ? 'Ganti ke Dark Mode' : 'Ganti ke Light Mode'}
-              aria-label={isLightMode ? 'Ganti ke Dark Mode' : 'Ganti ke Light Mode'}
+              title={isLightMode ? t('lp.toggleDark') : t('lp.toggleLight')}
+              aria-label={isLightMode ? t('lp.toggleDark') : t('lp.toggleLight')}
             >
               {isLightMode ? <Moon size={16} /> : <Sun size={16} />}
             </button>
@@ -406,7 +410,7 @@ export function LandingPage() {
       </header>
 
       <main className="lp-main">
-        {/* Hero + Nixtio-Style 3-Panel Studio Bento Showcase */}
+        {/* Hero + 3-Panel Studio Bento Showcase */}
         <section className="lp-hero">
           <div className="lp-container lp-hero-stack">
             <div className="lp-hero-split lp-anim-up" style={{ animationDelay: '0ms' }}>
@@ -421,9 +425,7 @@ export function LandingPage() {
                   <span className="lp-accent-underline">tmux</span>, {t('lp.heroTitleTail')}
                 </h1>
 
-                <p className="lp-subtitle">
-                  {t('lp.heroSubtitle')}
-                </p>
+                <p className="lp-subtitle">{t('lp.heroSubtitle')}</p>
 
                 <div className="lp-cta-group lp-cta-left">
                   <button
@@ -443,7 +445,7 @@ export function LandingPage() {
               <div className="lp-hero-emblem-frame">
                 <img
                   src="/sda-hero-emblem.jpg"
-                  alt="Emblem arsitektur server multi-PC SDA"
+                  alt="SDA multi-PC server architecture emblem"
                   className="lp-hero-emblem-img"
                 />
                 <div className="lp-hero-emblem-caption">
@@ -456,14 +458,14 @@ export function LandingPage() {
             {/* 3-Panel Bento Showcase */}
             <div className="nx-bento-grid lp-anim-up" style={{ animationDelay: '90ms' }}>
               {/* Left Tall Indigo Workspace Card */}
-              <article className="nx-tall-card" aria-label="Preview Sprint & Workspace Card">
+              <article className="nx-tall-card" aria-label={t('lp.bento.titleTmux')}>
                 <div className="nx-tall-top">
                   <button
                     type="button"
                     className="nx-icon-circle"
                     onClick={primaryAction}
-                    aria-label="Masuk ke Portal"
-                    title="Masuk ke Portal SDA"
+                    aria-label={t('lp.enterPortal')}
+                    title={t('lp.enterPortal')}
                   >
                     <ArrowLeft size={16} />
                   </button>
@@ -472,8 +474,8 @@ export function LandingPage() {
                     type="button"
                     className="nx-icon-circle"
                     onClick={() => setActiveTile('chat')}
-                    aria-label="Notifikasi Company Chat"
-                    title="Klik untuk melihat feed notifikasi Company Chat"
+                    aria-label={t('nav.chat')}
+                    title={t('nav.chat')}
                   >
                     <Bell size={16} />
                     <span className="nx-badge-dot">{unreadAlertsCount}</span>
@@ -486,57 +488,45 @@ export function LandingPage() {
                     type="button"
                     className={`nx-app-tile ${activeTile === 'cicd' ? 'is-featured' : ''}`}
                     onClick={() => setActiveTile('cicd')}
-                    title="CI/CD Pipeline"
-                    aria-label="CI/CD Pipeline"
+                    title={t('nav.cicd')}
+                    aria-label={t('nav.cicd')}
                   >
-                    <img
-                      src="/emblems/cicd-3d.svg"
-                      alt="CI/CD Pipeline"
-                      className="nx-app-tile-img"
-                    />
+                    <img src="/emblems/cicd-3d.svg" alt="" className="nx-app-tile-img" />
                   </button>
                   <button
                     type="button"
                     className={`nx-app-tile ${activeTile === 'tmux' ? 'is-featured' : ''}`}
                     onClick={() => setActiveTile('tmux')}
-                    title="PC-1 · tmux Workspace"
+                    title="PC-1 · tmux"
                     aria-label="tmux Workspace"
                   >
-                    <img
-                      src="/sda-brand-logo.jpg"
-                      alt="SDA Terminal Core"
-                      className="nx-app-tile-img"
-                    />
+                    <img src="/sda-brand-logo.jpg" alt="" className="nx-app-tile-img" />
                   </button>
                   <button
                     type="button"
                     className={`nx-app-tile ${activeTile === 'chat' ? 'is-featured' : ''}`}
                     onClick={() => setActiveTile('chat')}
-                    title="Company Chat"
-                    aria-label="Company Chat"
+                    title={t('nav.chat')}
+                    aria-label={t('nav.chat')}
                   >
-                    <img
-                      src="/emblems/chat-3d.svg"
-                      alt="Company Chat"
-                      className="nx-app-tile-img"
-                    />
+                    <img src="/emblems/chat-3d.svg" alt="" className="nx-app-tile-img" />
                   </button>
                 </div>
 
                 <div>
                   <h2 className="nx-team-title">
                     {activeTile === 'cicd'
-                      ? 'Release Pipeline Team'
+                      ? t('lp.bento.titleCicd')
                       : activeTile === 'chat'
-                        ? 'Company Progress Feed'
-                        : 'Engineering Team'}
+                        ? t('lp.bento.titleChat')
+                        : t('lp.bento.titleTmux')}
                   </h2>
                   <p className="nx-team-sub">
                     {activeTile === 'cicd'
-                      ? 'Continuous Integration → Staging → Production Deploy'
+                      ? t('lp.bento.subCicd')
                       : activeTile === 'chat'
-                        ? '4 Grup Aktif · Notifikasi Task & CI/CD Otomatis'
-                        : 'Current Sprint Tasks · Klik untuk simulasi progres'}
+                        ? t('lp.bento.subChat')
+                        : t('lp.bento.subTmux')}
                   </p>
                 </div>
 
@@ -552,7 +542,7 @@ export function LandingPage() {
                         <span className="task-code" style={{ color: '#a5b4fc' }}>
                           {item.code}
                         </span>
-                        <span>{item.title}</span>
+                        <span>{t(item.titleKey)}</span>
                       </span>
                       <span className={`nx-check-box ${item.done ? 'is-done' : ''}`}>
                         {item.done && <Check size={11} />}
@@ -565,30 +555,31 @@ export function LandingPage() {
                   <div className="nx-folder-back">
                     <span>
                       {activeTile === 'cicd'
-                        ? 'CI Passed · Staging PC-3 Ready'
+                        ? t('lp.bento.backCicd')
                         : activeTile === 'chat'
-                          ? 'Progress Feed Tersinkron'
-                          : 'Staging PC-3 · PIPE-042 Ready'}
+                          ? t('lp.bento.backChat')
+                          : t('lp.bento.backTmux')}
                     </span>
-                    <span>{activeTile === 'chat' ? '4 Grup' : 'QA Gate'}</span>
+                    <span>
+                      {activeTile === 'chat' ? t('lp.bento.tagGroups') : t('lp.bento.tagQaGate')}
+                    </span>
                   </div>
-                  <button
-                    type="button"
-                    className="nx-folder-front"
-                    onClick={primaryAction}
-                  >
+                  <button type="button" className="nx-folder-front" onClick={primaryAction}>
                     <div>
                       <strong>
                         {activeTile === 'cicd'
-                          ? 'Approval Deploy Production'
+                          ? t('lp.bento.frontCicd')
                           : activeTile === 'chat'
-                            ? 'Buka Company Chat Tim'
-                            : 'Completed & Active tmux'}
+                            ? t('lp.bento.frontChat')
+                            : t('lp.bento.frontTmux')}
                       </strong>
                       <div>
                         <span>
                           {doneCount}/{activeHeroItems.length}{' '}
-                          {activeTile === 'chat' ? 'Terbaca' : 'Stages/Tasks'} · PC-1:tmux-1 Online
+                          {activeTile === 'chat'
+                            ? t('lp.bento.readLabel')
+                            : t('lp.bento.stagesLabel')}{' '}
+                          · PC-1:tmux-1 {t('common.online')}
                         </span>
                       </div>
                     </div>
@@ -602,7 +593,7 @@ export function LandingPage() {
                       type="button"
                       className="nx-icon-circle"
                       onClick={primaryAction}
-                      aria-label="Task Board"
+                      aria-label={t('nav.taskBoard')}
                     >
                       <ListChecks size={15} />
                     </button>
@@ -610,7 +601,7 @@ export function LandingPage() {
                       type="button"
                       className="nx-icon-circle"
                       onClick={primaryAction}
-                      aria-label="Server Pool"
+                      aria-label={t('nav.nodes')}
                     >
                       <Server size={15} />
                     </button>
@@ -618,7 +609,7 @@ export function LandingPage() {
                       type="button"
                       className="nx-icon-circle"
                       onClick={primaryAction}
-                      aria-label="Tim"
+                      aria-label={t('nav.users')}
                     >
                       <Users size={15} />
                     </button>
@@ -626,7 +617,7 @@ export function LandingPage() {
                       type="button"
                       className="nx-icon-circle"
                       onClick={primaryAction}
-                      aria-label="Company Chat"
+                      aria-label={t('nav.chat')}
                     >
                       <MessageSquare size={15} />
                     </button>
@@ -640,20 +631,15 @@ export function LandingPage() {
 
               {/* Right Column: Performance Overview + Frosted Glass Folder */}
               <div className="nx-right-stack">
-                <article
-                  className="nx-perf-card"
-                  aria-label="Operations Team Performance Overview"
-                >
+                <article className="nx-perf-card" aria-label={t('lp.bento.perfTitle')}>
                   <div className="nx-perf-head">
-                    <h3>Operations &amp; Engineering</h3>
-                    <p>Performance &amp; Pipeline Overview</p>
+                    <h3>{t('lp.bento.perfTitle')}</h3>
+                    <p>{t('lp.bento.perfSub')}</p>
                   </div>
 
                   <div className="nx-score-row">
                     <div className="nx-hero-percent">{scorePercent},1%</div>
-                    <div className="nx-score-caption">
-                      Team Performance &amp; CI Score
-                    </div>
+                    <div className="nx-score-caption">{t('lp.bento.perfCaption')}</div>
                   </div>
 
                   <div className="nx-tick-meter" aria-hidden="true">
@@ -670,17 +656,14 @@ export function LandingPage() {
                   </div>
 
                   <div className="nx-perf-foot">
-                    <span>PC Pool &amp; tmux Tracking</span>
+                    <span>{t('lp.bento.perfFoot')}</span>
                     <div>
-                      Efficiency: <strong>89%</strong>
+                      {t('lp.bento.efficiency')} <strong>89%</strong>
                     </div>
                   </div>
                 </article>
 
-                <article
-                  className="nx-glass-card"
-                  aria-label="Squad & Server Pool Folder"
-                >
+                <article className="nx-glass-card" aria-label={t('lp.bento.squadTitle')}>
                   <div className="nx-avatar-orbit" aria-hidden="true">
                     <div className="nx-avatar-bubble sm">
                       <img src={ROLE_LOGO_PATHS.backend} alt="" className="nx-avatar-img" />
@@ -701,12 +684,12 @@ export function LandingPage() {
 
                   <div className="nx-glass-folder">
                     <div className="nx-glass-head">
-                      <h3>Engineering Squad &amp; Pool</h3>
+                      <h3>{t('lp.bento.squadTitle')}</h3>
                       <button
                         type="button"
                         className="nx-icon-circle"
                         onClick={primaryAction}
-                        aria-label="Buka Portal Tim"
+                        aria-label={t('lp.openPortal')}
                       >
                         <Plus size={16} />
                       </button>
@@ -714,15 +697,15 @@ export function LandingPage() {
 
                     <div className="nx-glass-metrics">
                       <div className="nx-glass-row">
-                        <span>Server PC Pool Online</span>
+                        <span>{t('lp.bento.squadPool')}</span>
                         <strong>3 / 4 PC</strong>
                       </div>
                       <div className="nx-glass-row">
-                        <span>tmux &amp; Bash Active</span>
+                        <span>{t('lp.bento.squadSlots')}</span>
                         <strong>9 Slots</strong>
                       </div>
                       <div className="nx-glass-row">
-                        <span>CI/CD &amp; QA Velocity</span>
+                        <span>{t('lp.bento.squadVelocity')}</span>
                         <strong>9.1</strong>
                       </div>
                     </div>
@@ -737,16 +720,13 @@ export function LandingPage() {
         <section id="workflow" className="lp-section">
           <div className="lp-container">
             <div className="lp-section-head">
-              <span className="lp-kicker">ALUR KERJA INTERAKTIF</span>
-              <h2>Klik Tahap untuk Simulasi Alur Kerja Tim</h2>
-              <p>
-                Lihat bagaimana Superadmin, Project Manager, Developer, dan QA berkolaborasi di satu
-                ekosistem server PC tanpa konfigurasi SSH berulang.
-              </p>
+              <span className="lp-kicker">{t('lp.wf.kicker')}</span>
+              <h2>{t('lp.wf.title')}</h2>
+              <p>{t('lp.wf.sub')}</p>
             </div>
 
             <div className="lp-wf-grid">
-              <div className="lp-wf-steps" role="tablist" aria-label="Tahap alur kerja SDA">
+              <div className="lp-wf-steps" role="tablist" aria-label={t('lp.wf.title')}>
                 {WORKFLOW_STEPS.map((item, idx) => {
                   const Icon = item.icon;
                   const isActive = idx === activeStepIdx;
@@ -762,22 +742,22 @@ export function LandingPage() {
                       <div className="lp-wf-step-num">{item.step}</div>
                       <div className="lp-wf-step-copy">
                         <div className="lp-wf-step-top">
-                          <span className="mini-tag">{item.role}</span>
+                          <span className="mini-tag">{t(item.roleKey)}</span>
                           <Icon size={15} aria-hidden="true" />
                         </div>
-                        <h3>{item.title}</h3>
-                        <p>{item.desc}</p>
+                        <h3>{t(item.titleKey)}</h3>
+                        <p>{t(item.descKey)}</p>
                       </div>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Right Interactive Nixtio Preview Panel */}
+              {/* Right Interactive Preview Panel */}
               <div className="nx-tall-card lp-wf-stage" aria-live="polite">
                 <div className="nx-tall-top">
                   <span className="lp-wf-pill">
-                    Tahap {activeStep.step} · {activeStep.role}
+                    {t('lp.wf.stagePrefix')} {activeStep.step} · {t(activeStep.roleKey)}
                   </span>
                   <div className="nx-dock-pills">
                     <button
@@ -788,7 +768,7 @@ export function LandingPage() {
                           prev === 0 ? WORKFLOW_STEPS.length - 1 : prev - 1
                         )
                       }
-                      aria-label="Tahap sebelumnya"
+                      aria-label="Previous step"
                     >
                       <ArrowLeft size={15} />
                     </button>
@@ -798,7 +778,7 @@ export function LandingPage() {
                       onClick={() =>
                         setActiveStepIdx((prev) => (prev + 1) % WORKFLOW_STEPS.length)
                       }
-                      aria-label="Tahap berikutnya"
+                      aria-label="Next step"
                     >
                       <ArrowRight size={15} />
                     </button>
@@ -814,10 +794,8 @@ export function LandingPage() {
                         className="brand-logo-img brand-logo-sm"
                       />
                       <div>
-                        <h3 className="nx-team-title">Server Pool &amp; tmux Setup</h3>
-                        <p className="nx-team-sub">
-                          Superadmin mendaftarkan PC &amp; slot tmux siap pakai
-                        </p>
+                        <h3 className="nx-team-title">{t('lp.wf.p1Title')}</h3>
+                        <p className="nx-team-sub">{t('lp.wf.p1Sub')}</p>
                       </div>
                     </div>
 
@@ -827,14 +805,14 @@ export function LandingPage() {
                           <span className="pc-code-tag">PC-1</span>
                           <span>pc-1-ubuntu · tmux-1 (rina_fe)</span>
                         </span>
-                        <span className="status-badge status-connected">Online</span>
+                        <span className="status-badge status-connected">{t('common.online')}</span>
                       </div>
                       <div className="nx-check-row">
                         <span className="nx-check-left">
                           <span className="pc-code-tag">PC-2</span>
                           <span>pc-2-workstation · tmux-1 (budi)</span>
                         </span>
-                        <span className="status-badge status-connected">Online</span>
+                        <span className="status-badge status-connected">{t('common.online')}</span>
                       </div>
                       <div className="nx-check-row">
                         <span className="nx-check-left">
@@ -850,32 +828,30 @@ export function LandingPage() {
                 {activeStepIdx === 1 && (
                   <div className="lp-wf-preview-body">
                     <div>
-                      <h3 className="nx-team-title">Task Binding ke Server PC</h3>
-                      <p className="nx-team-sub">
-                        PM memilih role &amp; mengambil PC online dari Server Pool
-                      </p>
+                      <h3 className="nx-team-title">{t('lp.wf.p2Title')}</h3>
+                      <p className="nx-team-sub">{t('lp.wf.p2Sub')}</p>
                     </div>
                     <div className="nx-glass-folder">
                       <div className="nx-glass-head">
                         <span className="task-code" style={{ color: '#c7d2fe' }}>
                           SDA-101 · HIGH
                         </span>
-                        <span className="role-badge role-frontend">Frontend</span>
+                        <span className="role-badge role-frontend">{tRole('frontend')}</span>
                       </div>
                       <strong style={{ fontSize: 15 }}>
                         Refactor Sidebar &amp; Responsive Task Board UI
                       </strong>
                       <div className="nx-glass-metrics">
                         <div className="nx-glass-row">
-                          <span>Assignee</span>
+                          <span>{t('lp.wf.assignee')}</span>
                           <strong>rina_fe</strong>
                         </div>
                         <div className="nx-glass-row">
-                          <span>Target Server</span>
+                          <span>{t('lp.wf.targetServer')}</span>
                           <strong>PC-1 · tmux-1</strong>
                         </div>
                         <div className="nx-glass-row">
-                          <span>AI Launcher</span>
+                          <span>AI CLI</span>
                           <strong>Claude Code</strong>
                         </div>
                       </div>
@@ -887,9 +863,7 @@ export function LandingPage() {
                   <div className="lp-wf-preview-body">
                     <div>
                       <h3 className="nx-team-title">CI → Staging → Production</h3>
-                      <p className="nx-team-sub">
-                        Klik tombol simulasi approval di bawah untuk melihat transisi deploy
-                      </p>
+                      <p className="nx-team-sub">{t('lp.wf.p3Sub')}</p>
                     </div>
 
                     <div className="nx-checklist">
@@ -915,7 +889,7 @@ export function LandingPage() {
                         <span
                           className={`status-badge ${demoDeployDone ? 'status-connected' : 'status-connecting'}`}
                         >
-                          {demoDeployDone ? 'Deployed!' : 'Menunggu QA'}
+                          {demoDeployDone ? 'Deployed!' : t('lp.wf.p3WaitQa')}
                         </span>
                       </div>
                     </div>
@@ -928,14 +902,12 @@ export function LandingPage() {
                       <div>
                         <strong>
                           {demoDeployDone
-                            ? 'PIPE-042 Deployed to Production'
-                            : 'Simulasikan Approve & Deploy Prod'}
+                            ? t('lp.wf.p3DeployedBtn')
+                            : t('lp.wf.p3SimBtn')}
                         </strong>
                         <div>
                           <span>
-                            {demoDeployDone
-                              ? 'Klik lagi untuk reset simulasi'
-                              : 'QA / PM Sign-off Gate'}
+                            {demoDeployDone ? t('lp.wf.p3Reset') : t('lp.wf.p3Gate')}
                           </span>
                         </div>
                       </div>
@@ -947,10 +919,8 @@ export function LandingPage() {
                 {activeStepIdx === 3 && (
                   <div className="lp-wf-preview-body">
                     <div>
-                      <h3 className="nx-team-title">Company Chat Progress Bot</h3>
-                      <p className="nx-team-sub">
-                        Pemberitahuan otomatis ke grup sesuai kategori event
-                      </p>
+                      <h3 className="nx-team-title">Company Chat Bot</h3>
+                      <p className="nx-team-sub">{t('lp.wf.p4Sub')}</p>
                     </div>
                     <div className="nx-glass-folder">
                       <div className="nx-glass-head">
@@ -961,7 +931,7 @@ export function LandingPage() {
                       </div>
                       <div className="nx-glass-metrics">
                         <div className="nx-glass-row">
-                          <span>Task Update</span>
+                          <span>Task Board</span>
                           <strong>SDA-101 → QA</strong>
                         </div>
                         <div className="nx-glass-row">
@@ -969,7 +939,7 @@ export function LandingPage() {
                           <strong>18/18 Passed</strong>
                         </div>
                         <div className="nx-glass-row">
-                          <span>Deploy Status</span>
+                          <span>Deploy</span>
                           <strong>prod-web-01 OK</strong>
                         </div>
                       </div>
@@ -995,16 +965,13 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Interactive Asymmetric Capabilities Bento */}
+        {/* Interactive Asymmetric Capabilities Bento — 100% Localized */}
         <section id="features" className="lp-section lp-section-alt">
           <div className="lp-container">
             <div className="lp-section-head">
-              <span className="lp-kicker">KAPABILITAS INTERAKTIF</span>
-              <h2>Eksplorasi Fitur Langsung dari Halaman Ini</h2>
-              <p>
-                Setiap kartu di bawah dapat dicoba langsung—ganti mode terminal, cek AI CLI tiap PC,
-                pantau meter CI/CD, hingga filter channel Company Chat.
-              </p>
+              <span className="lp-kicker">{t('lp.feat.kicker')}</span>
+              <h2>{t('lp.feat.title')}</h2>
+              <p>{t('lp.feat.sub')}</p>
             </div>
 
             <div className="lp-ix-bento">
@@ -1012,12 +979,10 @@ export function LandingPage() {
               <article className="lp-ix-card lp-ix-span2">
                 <div className="lp-ix-head">
                   <div>
-                    <h3>Dual-Mode Terminal: tmux &amp; Plain Bash</h3>
-                    <p>
-                      Pilih mode untuk melihat perbedaan sesi persisten OS vs shell ringan instan.
-                    </p>
+                    <h3>{t('lp.feat.termTitle')}</h3>
+                    <p>{t('lp.feat.termSub')}</p>
                   </div>
-                  <div className="view-toggle" role="group" aria-label="Pilih mode terminal">
+                  <div className="view-toggle" role="group" aria-label={t('lp.feat.termTitle')}>
                     <button
                       type="button"
                       className={`view-toggle-btn ${termPreviewMode === 'tmux' ? 'is-active' : ''}`}
@@ -1044,7 +1009,11 @@ export function LandingPage() {
                         ? 'PC-1 · tmux attach -t tmux-1 (OS-Persistent)'
                         : 'PC-1 · bash -l (User-Scoped RAM)'}
                     </span>
-                    <span>{termPreviewMode === 'tmux' ? 'Survives Logout' : 'Auto-Close on exit'}</span>
+                    <span>
+                      {termPreviewMode === 'tmux'
+                        ? t('lp.feat.termSurvives')
+                        : t('lp.feat.termAutoClose')}
+                    </span>
                   </div>
                   <div className="cicd-log-lines">
                     {termPreviewMode === 'tmux' ? (
@@ -1053,7 +1022,7 @@ export function LandingPage() {
                           rina_fe@pc-1-ubuntu:~/projects/sda-web$ tmux ls
                         </div>
                         <div className="cicd-log-line" style={{ color: '#56d364' }}>
-                          tmux-1: 2 windows [Claude Code] · tetap hidup walau tab ditutup
+                          {t('lp.feat.termTmuxMsg')}
                         </div>
                       </>
                     ) : (
@@ -1062,7 +1031,7 @@ export function LandingPage() {
                           rina_fe@pc-1-ubuntu:~/projects/sda-web$ systemctl is-active sda-agent
                         </div>
                         <div className="cicd-log-line" style={{ color: '#56d4dd' }}>
-                          active · cepat tanpa mengotori daftar tmux (ketik exit untuk tutup)
+                          {t('lp.feat.termBashMsg')}
                         </div>
                       </>
                     )}
@@ -1074,8 +1043,8 @@ export function LandingPage() {
               <article className="lp-ix-card lp-ix-indigo">
                 <div className="lp-ix-head">
                   <div>
-                    <h3>Auto-Detected AI CLIs</h3>
-                    <p>Klik agent untuk cek binary hasil scan PATH PC.</p>
+                    <h3>{t('lp.feat.cliTitle')}</h3>
+                    <p>{t('lp.feat.cliSub')}</p>
                   </div>
                   <Bot size={18} aria-hidden="true" />
                 </div>
@@ -1102,11 +1071,11 @@ export function LandingPage() {
               {/* Card 3: CI/CD Segmented Meter */}
               <article className="lp-ix-card nx-perf-card" style={{ borderRadius: 18 }}>
                 <div className="nx-perf-head">
-                  <h3>CI/CD Pipeline Governance</h3>
-                  <p>Klik stage untuk simulasi progres rilis</p>
+                  <h3>{t('lp.feat.cicdTitle')}</h3>
+                  <p>{t('lp.feat.cicdSub')}</p>
                 </div>
 
-                <div className="view-toggle" role="group" aria-label="Stage CI/CD">
+                <div className="view-toggle" role="group" aria-label={t('lp.feat.cicdTitle')}>
                   <button
                     type="button"
                     className={`view-toggle-btn ${cicdStageIdx === 0 ? 'is-active' : ''}`}
@@ -1146,10 +1115,10 @@ export function LandingPage() {
                 <div className="nx-perf-foot">
                   <span>
                     {cicdStageIdx === 0
-                      ? 'Building @ PC-1'
+                      ? t('lp.feat.cicdS1')
                       : cicdStageIdx === 1
-                        ? 'QA Staging @ PC-3'
-                        : 'Production Healthy'}
+                        ? t('lp.feat.cicdS2')
+                        : t('lp.feat.cicdS3')}
                   </span>
                   <strong>{cicdStagePct}%</strong>
                 </div>
@@ -1159,8 +1128,8 @@ export function LandingPage() {
               <article className="lp-ix-card">
                 <div className="lp-ix-head">
                   <div>
-                    <h3>Company Chat &amp; Alerts</h3>
-                    <p>Pilih grup untuk melihat feed notifikasi otomatis.</p>
+                    <h3>{t('lp.feat.chatTitle')}</h3>
+                    <p>{t('lp.feat.chatSub')}</p>
                   </div>
                   <MessageSquare size={18} aria-hidden="true" />
                 </div>
@@ -1181,11 +1150,12 @@ export function LandingPage() {
                 <div className="chat-event-card" style={{ marginTop: 'auto' }}>
                   <div className="chat-event-head">
                     <span className="chat-bot-pill">
-                      <Bell size={10} aria-hidden="true" /> {CHAT_PREVIEW_MAP[chatChannel].role}
+                      <Bell size={10} aria-hidden="true" />{' '}
+                      {t(CHAT_PREVIEW_MAP[chatChannel].roleKey)}
                     </span>
                     <span className="chat-time">{CHAT_PREVIEW_MAP[chatChannel].time}</span>
                   </div>
-                  <p className="chat-event-body">{CHAT_PREVIEW_MAP[chatChannel].msg}</p>
+                  <p className="chat-event-body">{t(CHAT_PREVIEW_MAP[chatChannel].msgKey)}</p>
                 </div>
               </article>
 
@@ -1193,8 +1163,8 @@ export function LandingPage() {
               <article className="lp-ix-card">
                 <div className="lp-ix-head">
                   <div>
-                    <h3>Offline-First &amp; Server Pool</h3>
-                    <p>Siap jalan di LAN lokal tanpa CDN eksternal.</p>
+                    <h3>{t('lp.feat.poolTitle')}</h3>
+                    <p>{t('lp.feat.poolSub')}</p>
                   </div>
                   <Lock size={18} aria-hidden="true" />
                 </div>
@@ -1203,17 +1173,17 @@ export function LandingPage() {
                   <div className="lp-pool-mini-row">
                     <span className="pc-code-tag">PC-1</span>
                     <span>Ubuntu Primary · 2/4 tmux</span>
-                    <span className="status-badge status-connected">Online</span>
+                    <span className="status-badge status-connected">{t('common.online')}</span>
                   </div>
                   <div className="lp-pool-mini-row">
                     <span className="pc-code-tag">PC-2</span>
                     <span>Workstation GPU · 2/6 tmux</span>
-                    <span className="status-badge status-connected">Online</span>
+                    <span className="status-badge status-connected">{t('common.online')}</span>
                   </div>
                   <div className="lp-pool-mini-row">
                     <span className="pc-code-tag">PC-3</span>
                     <span>Staging SG · QA E2E</span>
-                    <span className="status-badge status-connected">Online</span>
+                    <span className="status-badge status-connected">{t('common.online')}</span>
                   </div>
                 </div>
               </article>
@@ -1221,40 +1191,48 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Interactive Architecture & RBAC Split */}
+        {/* Interactive Architecture & RBAC Explorer — Dynamic & 10-Language */}
         <section id="architecture" className="lp-section">
           <div className="lp-container lp-arch-grid">
             <div className="lp-arch-card">
               <div className="lp-arch-card-top">
                 <div>
                   <span className="lp-kicker">
-                    <Layers size={12} aria-hidden="true" /> ARSITEKTUR INTERAKTIF
+                    <Layers size={12} aria-hidden="true" /> {t('lp.arch.kicker')}
                   </span>
-                  <h2>React 19 + Single-Binary Rust Hub</h2>
+                  <h2>{t('lp.arch.title')}</h2>
                 </div>
-                <div className="lp-arch-scenarios" role="group" aria-label="Simulasi alur data">
+                <div className="lp-arch-scenarios" role="group" aria-label={t('lp.arch.kicker')}>
                   {ARCH_SCENARIOS.map((sc) => (
                     <button
                       key={sc.id}
                       type="button"
                       className={`filter-pill ${archScenarioId === sc.id ? 'is-active' : ''}`}
                       onClick={() => {
+                        setAutoFlow(false);
                         setArchScenarioId(sc.id);
                         setActiveArchId(sc.focusLayer);
                       }}
                     >
-                      {sc.label}
+                      {t(sc.labelKey)}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    className={`filter-pill lp-arch-play-btn ${autoFlow ? 'is-active' : ''}`}
+                    onClick={() => setAutoFlow((prev) => !prev)}
+                    aria-pressed={autoFlow}
+                    title={t('lp.arch.autoPlay')}
+                  >
+                    {autoFlow ? <Pause size={11} /> : <Play size={11} />}
+                    <span>{t('lp.arch.autoPlay')}</span>
+                  </button>
                 </div>
               </div>
 
-              <p className="lp-arch-desc">
-                Pilih layer di bawah atau jalankan simulasi alur untuk melihat tanggung jawab
-                arsitektur dan jalur paketnya secara real-time.
-              </p>
+              <p className="lp-arch-desc">{t('lp.arch.desc')}</p>
 
-              <div className="lp-arch-stack" aria-label="Diagram arsitektur SDA">
+              <div className="lp-arch-stack" aria-label={t('lp.arch.kicker')}>
                 {ARCH_LAYERS.map((layer, idx) => {
                   const isActive = activeArchId === layer.id;
                   const stepNum = `0${idx + 1}`;
@@ -1263,7 +1241,10 @@ export function LandingPage() {
                       <button
                         type="button"
                         className={`lp-arch-layer-btn ${isActive ? 'is-active' : ''}`}
-                        onClick={() => setActiveArchId(layer.id)}
+                        onClick={() => {
+                          setAutoFlow(false);
+                          setActiveArchId(layer.id);
+                        }}
                         aria-pressed={isActive}
                       >
                         <span className="lp-arch-layer-icon" aria-hidden="true">
@@ -1283,9 +1264,9 @@ export function LandingPage() {
                         <div className="lp-arch-layer-copy">
                           <div className="lp-arch-layer-title-line">
                             <span className="lp-arch-step-badge">{stepNum}</span>
-                            <strong>{layer.title}</strong>
+                            <strong>{t(layer.titleKey)}</strong>
                           </div>
-                          <span>{layer.sub}</span>
+                          <span>{'subKey' in layer ? t(layer.subKey) : layer.sub}</span>
                         </div>
 
                         <span className="lp-arch-layer-chip">{layer.metrics[0].v}</span>
@@ -1296,11 +1277,13 @@ export function LandingPage() {
                           type="button"
                           className="lp-arch-bridge lp-arch-bridge-btn"
                           onClick={() => {
+                            setAutoFlow(false);
                             const order = ['task', 'pty', 'cicd'] as const;
                             const next = order[(order.indexOf(archScenarioId) + 1) % order.length];
                             setArchScenarioId(next);
+                            const nextScenario = ARCH_SCENARIOS.find((s) => s.id === next);
+                            if (nextScenario) setActiveArchId(nextScenario.focusLayer);
                           }}
-                          title="Klik untuk mengganti simulasi protokol antar-layer"
                         >
                           <span className="lp-arch-bridge-line" aria-hidden="true">
                             <span className="lp-flow-pulse" />
@@ -1320,14 +1303,14 @@ export function LandingPage() {
                 <div className="lp-arch-detail-head">
                   <span className="lp-arch-detail-badge">
                     {activeArch.id === 'portal'
-                      ? 'LAYER 01 · CLIENT'
+                      ? t('lp.arch.badgeClient')
                       : activeArch.id === 'hub'
-                        ? 'LAYER 02 · CORE SERVER'
-                        : 'LAYER 03 · COMPUTE'}
+                        ? t('lp.arch.badgeHub')
+                        : t('lp.arch.badgeCompute')}
                   </span>
                   <code className="lp-arch-trace-line">{activeScenario.trace}</code>
                 </div>
-                <p>{activeArch.detail}</p>
+                <p>{t(activeArch.detailKey)}</p>
                 <div className="lp-arch-metrics">
                   {activeArch.metrics.map((m) => (
                     <div key={m.k} className="lp-arch-metric-pill">
@@ -1341,11 +1324,11 @@ export function LandingPage() {
 
             <div id="rbac" className="lp-rbac-card">
               <span className="lp-kicker">
-                <Shield size={12} aria-hidden="true" /> EXPLORER ROLE &amp; HAK AKSES
+                <Shield size={12} aria-hidden="true" /> {t('lp.rbac.kicker')}
               </span>
-              <h3>Simulasi Hak Akses Tiap Anggota Tim</h3>
+              <h3>{t('lp.rbac.title')}</h3>
 
-              <div className="lp-rbac-tabs" role="tablist" aria-label="Pilih role tim">
+              <div className="lp-rbac-tabs" role="tablist" aria-label={t('lp.rbac.kicker')}>
                 {RBAC_EXPLORER.map((item) => (
                   <button
                     key={item.id}
@@ -1353,7 +1336,10 @@ export function LandingPage() {
                     role="tab"
                     aria-selected={activeRbacId === item.id}
                     className={`filter-pill lp-rbac-tab-btn ${activeRbacId === item.id ? 'is-active' : ''}`}
-                    onClick={() => setActiveRbacId(item.id)}
+                    onClick={() => {
+                      setActiveRbacId(item.id);
+                      setSelectedPermIdx(0);
+                    }}
                   >
                     <img
                       src={ROLE_LOGO_PATHS[item.id]}
@@ -1361,7 +1347,7 @@ export function LandingPage() {
                       className="role-logo-xs"
                       aria-hidden="true"
                     />
-                    <span>{item.label}</span>
+                    <span>{tRole(item.id)}</span>
                   </button>
                 ))}
               </div>
@@ -1370,36 +1356,55 @@ export function LandingPage() {
                 <div className="lp-rbac-active-head">
                   <img
                     src={ROLE_LOGO_PATHS[activeRbac.id]}
-                    alt={`Logo ${activeRbac.label}`}
+                    alt=""
                     className="role-logo-md"
+                    aria-hidden="true"
                   />
                   <div>
                     <span className={`role-badge ${activeRbac.roleClass}`}>
-                      {activeRbac.label}
+                      {tRole(activeRbac.id)}
                     </span>
-                    <p>{activeRbac.summary}</p>
+                    <p>{t(activeRbac.summaryKey)}</p>
                   </div>
                 </div>
 
+                <p className="lp-rbac-sim-hint">{t('lp.rbac.simHint')}</p>
+
                 <div className="lp-rbac-perms">
-                  {activeRbac.perms.map((p) => (
-                    <div key={p.label} className="lp-rbac-perm-row">
-                      <span>{p.label}</span>
+                  {activeRbac.perms.map((p, idx) => (
+                    <button
+                      key={p.labelKey}
+                      type="button"
+                      className={`lp-rbac-perm-row is-clickable ${selectedPermIdx === idx ? 'is-probed' : ''}`}
+                      onClick={() => setSelectedPermIdx(idx)}
+                    >
+                      <span>{t(p.labelKey)}</span>
                       <span
                         className={`status-badge ${p.allowed ? 'status-connected' : 'status-disconnected'}`}
                       >
-                        {p.allowed ? 'Diizinkan' : 'Dibatasi'}
+                        {p.allowed ? t('lp.rbac.allowed') : t('lp.rbac.restricted')}
                       </span>
-                    </div>
+                    </button>
                   ))}
+                </div>
+
+                <div className="lp-rbac-probe-box" aria-live="polite">
+                  <code>{activePermProbe.endpoint}</code>
+                  <span
+                    className={`status-badge ${activePermProbe.allowed ? 'status-connected' : 'status-disconnected'}`}
+                  >
+                    {activePermProbe.allowed ? 'HTTP 200 OK' : 'HTTP 403 RBAC_DENIED'}
+                  </span>
                 </div>
 
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={primaryAction}
+                  className="btn btn-primary btn-sm"
+                  onClick={() => openPortalWithRole(activeRbac.id)}
                 >
-                  <span>Uji Akun {activeRbac.label} di Portal</span>
+                  <span>
+                    {t('lp.rbac.testPrefix')} {tRole(activeRbac.id)} {t('lp.rbac.testSuffix')}
+                  </span>
                   <ArrowRight size={14} />
                 </button>
               </div>
@@ -1407,19 +1412,16 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Bottom CTA Card */}
+        {/* Bottom CTA Card — Balanced Layout & 10-Language */}
         <section className="lp-cta-banner-section">
           <div className="lp-container">
             <div className="lp-cta-banner">
-              <div>
-                <h2>Uji Alur Kerja Tim di Portal Demo SDA</h2>
-                <p>
-                  Gunakan Quick Login untuk berpindah peran antara Superadmin, Project Manager,
-                  Frontend, Backend, dan QA dalam satu sesi browser.
-                </p>
+              <div className="lp-cta-banner-copy">
+                <h2>{t('lp.ctaBanner.title')}</h2>
+                <p>{t('lp.ctaBanner.sub')}</p>
               </div>
               <button type="button" className="btn btn-primary btn-lg" onClick={primaryAction}>
-                <span>{user ? 'Masuk ke Portal' : 'Mulai Demo Sekarang'}</span>
+                <span>{user ? t('lp.openPortal') : t('lp.ctaBanner.start')}</span>
                 <ArrowRight size={16} />
               </button>
             </div>
@@ -1430,11 +1432,18 @@ export function LandingPage() {
       <footer className="lp-footer">
         <div className="lp-container lp-footer-inner">
           <div className="lp-footer-brand">
-            <img src="/sda-brand-logo.jpg" alt="" width={22} height={22} className="brand-logo-xs" aria-hidden="true" />
+            <img
+              src="/sda-brand-logo.jpg"
+              alt=""
+              width={22}
+              height={22}
+              className="brand-logo-xs"
+              aria-hidden="true"
+            />
             <span>© 2026 SDA — Software Development AI · Created by Muhamad Syafii</span>
           </div>
           <button type="button" className="link-btn" onClick={primaryAction}>
-            {user ? 'Buka Portal →' : 'Masuk ke Portal Demo →'}
+            {user ? t('lp.footer.portalOpen') : t('lp.footer.portalDemo')}
           </button>
         </div>
       </footer>

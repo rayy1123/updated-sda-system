@@ -1,12 +1,13 @@
 /**
- * Created by Muhamad Syafii
- * 29/12/2026 - muhamadsyafii4@gmail.com
+ * Created by Rayvanes Arrasyid
+ * 29/12/2026 - rayvanesarrasyid@gmail.com
  * Copyright (c) 2026.
  * All Rights Reserved
  */
 
 import type { LanguageId } from '../types';
 import { MODALS_DICTIONARY } from './dictionaryModals';
+import { PUBLIC_DICTIONARY } from './dictionaryPublic';
 import { VIEWS_DICTIONARY } from './dictionaryViews';
 
 export type LocaleEntry = Record<LanguageId, string>;
@@ -2174,6 +2175,7 @@ export const DICTIONARY = {
   ...CORE_DICTIONARY,
   ...VIEWS_DICTIONARY,
   ...MODALS_DICTIONARY,
+  ...PUBLIC_DICTIONARY,
 } as const satisfies Record<string, LocaleEntry>;
 
 export type TranslationKey = keyof typeof DICTIONARY;

@@ -1807,9 +1807,9 @@ a.btn {
 .lp-arch-card,
 .lp-rbac-card {
   background:
-    radial-gradient(circle at 88% 6%, rgba(91, 80, 246, 0.16), transparent 52%),
+    radial-gradient(circle at 88% 6%, rgba(var(--accent-rgb), 0.16), transparent 52%),
     var(--bg-surface);
-  border: 1px solid rgba(167, 139, 250, 0.22);
+  border: 1px solid rgba(var(--purple-rgb), 0.22);
   border-radius: 22px;
   padding: 26px;
   box-shadow:
@@ -1823,9 +1823,9 @@ a.btn {
 :root[data-theme="light"] .lp-arch-card,
 :root[data-theme="light"] .lp-rbac-card {
   background:
-    radial-gradient(circle at 88% 6%, rgba(91, 80, 246, 0.07), transparent 52%),
-    #ffffff;
-  border-color: rgba(91, 80, 246, 0.2);
+    radial-gradient(circle at 88% 6%, rgba(var(--accent-rgb), 0.07), transparent 52%),
+    var(--bg-surface);
+  border-color: rgba(var(--accent-rgb), 0.2);
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.07);
 }
 
@@ -1839,11 +1839,18 @@ a.btn {
 
 .lp-arch-scenarios {
   display: inline-flex;
+  flex-wrap: wrap;
   padding: 3px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: rgba(9, 10, 18, 0.72);
   gap: 3px;
+}
+
+.lp-arch-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 :root[data-theme="light"] .lp-arch-scenarios {
@@ -2185,6 +2192,12 @@ a.btn {
   color: var(--text-secondary);
 }
 
+.lp-rbac-sim-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 .lp-rbac-perms {
   display: flex;
   flex-direction: column;
@@ -2192,16 +2205,43 @@ a.btn {
 }
 
 .lp-rbac-perm-row {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
+  font-family: inherit;
   font-size: 13px;
   color: var(--text-primary);
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.14s ease;
+}
+
+.lp-rbac-perm-row.is-clickable {
+  cursor: pointer;
+}
+
+.lp-rbac-perm-row.is-clickable:hover,
+.lp-rbac-perm-row.is-probed {
+  border-color: rgba(var(--purple-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.lp-rbac-probe-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(var(--purple-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.08);
+  font-size: 11.5px;
 }
 
 /* Interactive Workflow Journey & Asymmetric Bento */
@@ -2435,30 +2475,38 @@ a.btn {
 }
 
 .lp-cta-banner {
-  padding: 32px 30px;
+  padding: 30px 32px;
   border-radius: 20px;
-  border: 1px solid rgba(91, 80, 246, 0.32);
-  background:
-    radial-gradient(circle at 85% 20%, rgba(75, 63, 224, 0.24), transparent 55%),
-    linear-gradient(155deg, rgba(19, 15, 64, 0.5), transparent 65%),
-    var(--bg-surface);
+  border: 1px solid rgba(var(--purple-rgb), 0.28);
+  background: var(--dash-hero-bg);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 18px;
+  gap: 20px 28px;
   box-shadow: var(--card-glow);
+}
+
+.lp-cta-banner-copy {
+  flex: 1 1 380px;
+  max-width: 680px;
+}
+
+.lp-cta-banner .btn-primary {
+  flex-shrink: 0;
 }
 
 .lp-cta-banner h2 {
   margin: 0 0 6px;
   font-size: 21px;
+  letter-spacing: -0.02em;
 }
 
 .lp-cta-banner p {
   margin: 0;
   color: var(--text-secondary);
   font-size: 14px;
+  line-height: 1.55;
 }
 
 .lp-footer {

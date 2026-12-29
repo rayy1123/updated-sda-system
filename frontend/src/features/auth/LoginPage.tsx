@@ -5,7 +5,7 @@
  * All Rights Reserved
  */
 
-import { useMemo, useState, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { ROLE_LOGO_PATHS, TERMINAL_THEMES } from '../../shared/config/constants';
 import { LanguageSwitcher } from '../../shared/components/LanguageSwitcher';
-import { useI18n } from '../../shared/i18n/languages';
+import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
 import { ApiError } from '../../shared/services/mockApi';
 import { useAppStore } from '../../shared/store/useAppStore';
 import type { UserRole } from '../../shared/types';
@@ -32,12 +32,11 @@ interface DemoAccount {
   password: string;
   role: UserRole;
   badge: string;
-  label: string;
-  desc: string;
+  descKey: TranslationKey;
   pcs: string;
   tmux: string;
   clearancePct: number;
-  highlights: string[];
+  highlightKeys: readonly TranslationKey[];
 }
 
 const QUICK_DEMO_ACCOUNTS: readonly DemoAccount[] = [
@@ -46,96 +45,66 @@ const QUICK_DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: 'superadmin',
     role: 'superadmin',
     badge: 'SA',
-    label: 'Superadmin',
-    desc: 'Setup PC-1..4, tmux-1..N & Tim',
+    descKey: 'login.desc.superadmin',
     pcs: 'PC-1 · PC-2 · PC-3 · PC-4',
-    tmux: 'tmux-1 / tmux-2 (Full Access)',
+    tmux: 'tmux-1 / tmux-2 (Full)',
     clearancePct: 100,
-    highlights: [
-      'Daftarkan PC & provision slot tmux-1..N',
-      'Buat akun tim & atur matriks akses PC',
-      'Kontrol CI/CD, Company Chat & Audit Log',
-    ],
+    highlightKeys: ['lp.rbac.saP1', 'lp.rbac.saP2', 'lp.rbac.saP3'],
   },
   {
     username: 'sari_pm',
     password: 'sari',
     role: 'project_manager',
     badge: 'PM',
-    label: 'Project Manager',
-    desc: 'Buat Task & Alokasi Server PC',
+    descKey: 'login.desc.project_manager',
     pcs: 'PC-1 · PC-2 · PC-3',
-    tmux: 'Alokasi Slot Tim',
+    tmux: 'Team Slot Allocation',
     clearancePct: 82,
-    highlights: [
-      'Buat & assign task ke FE / BE / QA',
-      'Pilih server PC tersedia dari Server Pool',
-      'Approve Production Deploy & buat grup chat',
-    ],
+    highlightKeys: ['lp.rbac.pmP1', 'lp.rbac.pmP2', 'lp.rbac.pmP3'],
   },
   {
     username: 'rina_fe',
     password: 'rina',
     role: 'frontend',
     badge: 'FE',
-    label: 'Frontend',
-    desc: 'Task UI @ PC-1 · tmux-1',
+    descKey: 'login.desc.frontend',
     pcs: 'PC-1 · PC-3',
     tmux: 'PC-1:tmux-1 (Claude Code)',
     clearancePct: 58,
-    highlights: [
-      'Buka task SDA-101 langsung ke PC-1:tmux-1',
-      'Jalankan AI CLI & Plain Bash tanpa password SSH',
-      'Kirim task ke QA & update di Company Chat',
-    ],
+    highlightKeys: ['lp.rbac.engP1', 'lp.rbac.engP2', 'lp.rbac.engP3'],
   },
   {
     username: 'budi',
     password: 'budi',
     role: 'backend',
     badge: 'BE',
-    label: 'Backend',
-    desc: 'Task API @ PC-2 · tmux-1',
+    descKey: 'login.desc.backend',
     pcs: 'PC-2 · PC-3',
     tmux: 'PC-2:tmux-1 (OpenCode)',
     clearancePct: 58,
-    highlights: [
-      'Kerjakan task API SDA-102 di Workstation GPU',
-      'Trigger CI/CD build & staging check',
-      'Kill hanya sesi terminal milik sendiri',
-    ],
+    highlightKeys: ['lp.rbac.engP1', 'lp.rbac.engP2', 'lp.rbac.engP3'],
   },
   {
     username: 'dani_qa',
     password: 'dani',
     role: 'qa',
     badge: 'QA',
-    label: 'QA Engineer',
-    desc: 'Review & Verifikasi @ PC-3',
+    descKey: 'login.desc.qa',
     pcs: 'PC-1 · PC-2 · PC-3',
     tmux: 'PC-3:tmux-qa-1 (Gemini CLI)',
     clearancePct: 70,
-    highlights: [
-      'Verifikasi task In Review di Staging PC-3',
-      'Tulis catatan QA & approve task ke Done',
-      'Berikan QA Sign-off untuk Production Deploy',
-    ],
+    highlightKeys: ['lp.rbac.qaP1', 'lp.rbac.qaP2', 'lp.rbac.qaP3'],
   },
   {
     username: 'viewer',
     password: 'viewer',
     role: 'viewer',
     badge: 'VW',
-    label: 'Viewer',
-    desc: 'Monitor Dashboard Read-Only',
+    descKey: 'login.desc.viewer',
     pcs: 'PC-1 · PC-2 · PC-3',
-    tmux: 'Read-Only (Tanpa Terminal)',
+    tmux: 'Read-Only',
     clearancePct: 24,
-    highlights: [
-      'Pantau kesehatan CPU/RAM/Disk fleet PC',
-      'Lihat status Task Board, CI/CD & Company Chat',
-      'Akses terminal & mutasi diblokir aman',
-    ],
+    highlightKeys: ['view.dashboard', 'nav.taskBoard', 'nav.chat'],
   },
 ];
 
@@ -162,6 +131,23 @@ export function LoginPage() {
   const [previewUser, setPreviewUser] = useState('superadmin');
 
   const isLightMode = TERMINAL_THEMES[themeId].uiMode === 'light';
+
+  useEffect(() => {
+    try {
+      const prefillRole = sessionStorage.getItem('sda.prefillRole');
+      if (prefillRole) {
+        sessionStorage.removeItem('sda.prefillRole');
+        const matched = QUICK_DEMO_ACCOUNTS.find((a) => a.role === prefillRole);
+        if (matched) {
+          setPreviewUser(matched.username);
+          setUsername(matched.username);
+          setPassword(matched.password);
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
 
   const activePreview = useMemo(
     () =>
@@ -245,7 +231,8 @@ export function LoginPage() {
             <div>
               <h2 className="nx-team-title">{tRole(activePreview.role)}</h2>
               <p className="nx-team-sub">
-                Akun: <code>{activePreview.username}</code> · {activePreview.desc}
+                {t('login.accountLabel')} <code>{activePreview.username}</code> ·{' '}
+                {t(activePreview.descKey)}
               </p>
             </div>
           </div>
@@ -268,10 +255,10 @@ export function LoginPage() {
           </div>
 
           <div className="nx-checklist">
-            {activePreview.highlights.map((item) => (
-              <div key={item} className="nx-check-row">
+            {activePreview.highlightKeys.map((key) => (
+              <div key={key} className="nx-check-row">
                 <span className="nx-check-left">
-                  <span>{item}</span>
+                  <span>{t(key)}</span>
                 </span>
                 <span className="nx-check-box is-done">
                   <Check size={11} />
@@ -282,7 +269,7 @@ export function LoginPage() {
 
           <div className="login-clearance-block">
             <div className="nx-perf-foot" style={{ marginBottom: 6 }}>
-              <span>RBAC Clearance Level</span>
+              <span>{t('login.clearanceLabel')}</span>
               <strong>{activePreview.clearancePct}%</strong>
             </div>
             <div className="nx-tick-meter" style={{ gridTemplateColumns: 'repeat(32, 1fr)' }}>
@@ -333,8 +320,8 @@ export function LoginPage() {
                 type="button"
                 className="icon-btn"
                 onClick={() => setTheme(isLightMode ? 'github-dark' : 'github-light')}
-                title={isLightMode ? 'Ganti ke Dark Mode' : 'Ganti ke Light Mode'}
-                aria-label={isLightMode ? 'Ganti ke Dark Mode' : 'Ganti ke Light Mode'}
+                title={isLightMode ? t('lp.toggleDark') : t('lp.toggleLight')}
+                aria-label={isLightMode ? t('lp.toggleDark') : t('lp.toggleLight')}
               >
                 {isLightMode ? <Moon size={16} /> : <Sun size={16} />}
               </button>
@@ -376,7 +363,7 @@ export function LoginPage() {
                   autoCorrect="off"
                   spellCheck={false}
                   required
-                  placeholder="contoh: superadmin / sari_pm / rina_fe / dani_qa"
+                  placeholder={t('login.userPlaceholder')}
                   value={username}
                   onChange={(e) => {
                     setUsername(e.target.value);
@@ -399,7 +386,7 @@ export function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
-                  placeholder="Masukkan password (atau ketik 'wrong' untuk uji 429)"
+                  placeholder={t('login.passPlaceholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={submitting}
@@ -460,18 +447,14 @@ export function LoginPage() {
                       </span>
                       <span className="task-code">{acc.badge}</span>
                     </div>
-                    <span className="quick-login-desc">{acc.desc}</span>
+                    <span className="quick-login-desc">{t(acc.descKey)}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <footer className="login-hint">
-            Masukkan password <code>wrong</code> 5× untuk menguji simulasi rate-limit{' '}
-            <code>429</code>. Semua perubahan di Portal (PC, tmux, Task, CI/CD, Chat) tersimpan
-            di sesi browser.
-          </footer>
+          <footer className="login-hint">{t('login.rateHint')}</footer>
         </section>
       </div>
     </main>
