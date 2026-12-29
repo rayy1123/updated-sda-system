@@ -289,13 +289,19 @@ export type TerminalThemeId =
   | 'github-light'
   | 'tokyo-night'
   | 'dracula'
-  | 'monokai';
+  | 'monokai'
+  | 'nord-frost'
+  | 'emerald-ops'
+  | 'solar-paper';
 
 export interface TerminalThemePreset {
   id: TerminalThemeId;
   label: string;
   uiMode: 'dark' | 'light';
   swatch: string;
+  accentSwatch: string;
+  secondarySwatch: string;
+  previewImage: string;
   colors: ITheme;
 }
 

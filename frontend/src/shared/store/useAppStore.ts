@@ -139,6 +139,7 @@ function loadInitialFontSize(): number {
 function applyThemeToDocument(themeId: TerminalThemeId): void {
   const preset = TERMINAL_THEMES[themeId];
   document.documentElement.setAttribute('data-theme', preset.uiMode);
+  document.documentElement.setAttribute('data-theme-preset', themeId);
   terminalManager.setTheme(themeId);
 }
 
@@ -379,8 +380,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     const requestedRoute = parseRouteFromPathname(window.location.pathname);
     set({ authLoading: true });
+    const minBootDelay = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 680);
+    });
     try {
-      const user = await mockApi.getMe();
+      const [user] = await Promise.all([mockApi.getMe(), minBootDelay]);
       if (user) {
         const nextRoute: AppRoute = requestedRoute === 'login' ? 'portal' : requestedRoute;
         pushPath(nextRoute);

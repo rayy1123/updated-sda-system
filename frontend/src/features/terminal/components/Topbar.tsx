@@ -29,12 +29,12 @@ import {
   isEngineerRole,
   isManagerRole,
   makeSessionKey,
-  TERMINAL_THEME_LIST,
 } from '../../../shared/config/constants';
 import { LanguageSwitcher } from '../../../shared/components/LanguageSwitcher';
+import { ThemeSwitcher } from '../../../shared/components/ThemeSwitcher';
 import { useI18n } from '../../../shared/i18n/languages';
 import { useAppStore } from '../../../shared/store/useAppStore';
-import type { ConnectionStatus, TerminalThemeId } from '../../../shared/types';
+import type { ConnectionStatus } from '../../../shared/types';
 
 const VIEW_TITLE_KEYS: Record<string, Parameters<ReturnType<typeof useI18n>['t']>[0]> = {
   dashboard: 'view.dashboard',
@@ -68,7 +68,6 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
   const sessionStatuses = useAppStore((s) => s.sessionStatuses);
   const terminalSize = useAppStore((s) => s.terminalSize);
   const isFullscreen = useAppStore((s) => s.isFullscreen);
-  const themeId = useAppStore((s) => s.themeId);
   const fontSize = useAppStore((s) => s.fontSize);
   const searchOpen = useAppStore((s) => s.searchOpen);
   const keybarOpen = useAppStore((s) => s.keybarOpen);
@@ -78,7 +77,6 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const toggleLinuxDock = useAppStore((s) => s.toggleLinuxDock);
   const swapSidebars = useAppStore((s) => s.swapSidebars);
-  const setTheme = useAppStore((s) => s.setTheme);
   const adjustFontSize = useAppStore((s) => s.adjustFontSize);
   const resetFontSize = useAppStore((s) => s.resetFontSize);
   const setSearchOpen = useAppStore((s) => s.setSearchOpen);
@@ -315,18 +313,7 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
 
         <LanguageSwitcher align="right" />
 
-        <select
-          className="theme-select"
-          value={themeId}
-          onChange={(e) => setTheme(e.target.value as TerminalThemeId)}
-          aria-label="Pilih tema tampilan"
-        >
-          {TERMINAL_THEME_LIST.map((preset) => (
-            <option key={preset.id} value={preset.id}>
-              {preset.label}
-            </option>
-          ))}
-        </select>
+        <ThemeSwitcher align="right" />
 
         {user && canAccessTerminal(user.role) && (
           <div className="topbar-dock-controls">

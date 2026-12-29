@@ -8,6 +8,7 @@
 import { useEffect } from 'react';
 import { LoginPage } from '../features/auth/LoginPage';
 import { LandingPage } from '../features/landing/LandingPage';
+import { LoadingScreen } from '../shared/components/LoadingScreen';
 import { useAppStore } from '../shared/store/useAppStore';
 import { PortalLayout } from './PortalLayout';
 
@@ -45,11 +46,7 @@ export function App() {
   }, [refreshAllData, user]);
 
   if (authLoading) {
-    return (
-      <div className="boot-screen" role="status" aria-live="polite">
-        Memuat SDA — Software Development AI...
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return (

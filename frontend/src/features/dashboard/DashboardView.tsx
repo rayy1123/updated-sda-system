@@ -219,10 +219,10 @@ export function DashboardView() {
     if (!liveEnabled) return;
     const id = window.setInterval(() => {
       tickLiveMetrics();
-      setLastSync(new Date().toLocaleTimeString('id-ID'));
+      setLastSync(new Date().toLocaleTimeString(locale));
     }, 3000);
     return () => window.clearInterval(id);
-  }, [liveEnabled, tickLiveMetrics]);
+  }, [liveEnabled, locale, tickLiveMetrics]);
 
   useEffect(() => {
     setCpuHistories((prev) => {
@@ -362,10 +362,17 @@ export function DashboardView() {
     return '#34c77b';
   }
 
+  const awaitingApprovalCount = pipelines.filter(
+    (p) => p.overallStatus === 'awaiting_approval'
+  ).length;
+  const openPrCount = githubPullRequests.filter(
+    (pr) => pr.status !== 'merged' && pr.status !== 'closed'
+  ).length;
+
   return (
     <div className="page-scroll dash-canvas">
       <div className="page-container dash-container">
-        {/* Crisp Architectural Command Header */}
+        {/* Crisp Split Command Hero with Visual Priority Spotlight */}
         <section className="dash-hero anim-rise" style={{ animationDelay: '0ms' }}>
           <div className="dash-hero-copy">
             <div className="dash-hero-badges">
@@ -416,21 +423,12 @@ export function DashboardView() {
 
               <button
                 type="button"
-                className="dash-flag-btn is-sync"
-                onClick={() => {
-                  setLastSync(new Date().toLocaleTimeString(locale));
-                  void refreshAllData();
-                }}
-                disabled={nodesLoading}
-                title="Klik untuk sinkronisasi telemetri sekarang"
+                className={`dash-flag-btn is-live-pill ${liveEnabled ? 'is-active' : 'is-paused'}`}
+                onClick={() => setLiveEnabled((prev) => !prev)}
+                title={liveEnabled ? t('dash.live3s') : t('dash.paused')}
               >
-                <RefreshCw
-                  size={12}
-                  className={nodesLoading ? 'spin' : ''}
-                  aria-hidden="true"
-                />
-                <Clock size={11} aria-hidden="true" />
-                <span>Sync {lastSync}</span>
+                {liveEnabled ? <Pause size={11} /> : <Play size={11} />}
+                <span>{liveEnabled ? t('dash.live3s') : t('dash.paused')}</span>
               </button>
             </div>
 
@@ -496,90 +494,127 @@ export function DashboardView() {
             <p className="dash-hero-subtitle">
               {t('dash.heroSubtitle', { user: user?.displayName ?? user?.username ?? 'User' })}
             </p>
-          </div>
 
-          <div className="dash-hero-actions">
-            <button
-              type="button"
-              className={`btn btn-secondary btn-sm ${liveEnabled ? 'is-live-btn' : ''}`}
-              onClick={() => setLiveEnabled((prev) => !prev)}
-            >
-              {liveEnabled ? <Pause size={13} /> : <Play size={13} />}
-              <span>{liveEnabled ? t('dash.live3s') : t('dash.paused')}</span>
-            </button>
+            <div className="dash-hero-cta-row">
+              {user?.role === 'superadmin' ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm dash-primary-cta"
+                  onClick={() => setActiveView('nodes')}
+                >
+                  <Plus size={14} />
+                  <span>{t('dash.setupPc')}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm dash-primary-cta"
+                  onClick={() => setActiveView('tasks')}
+                >
+                  <ListChecks size={14} />
+                  <span>{t('dash.taskBoard')} ({openTasks.length})</span>
+                </button>
+              )}
 
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setLastSync(new Date().toLocaleTimeString(locale));
-                void refreshAllData();
-              }}
-              disabled={nodesLoading}
-            >
-              <RefreshCw size={13} className={nodesLoading ? 'spin' : ''} />
-              <span>{t('dash.sync')}</span>
-            </button>
+              {!isViewer && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setActiveView('terminal')}
+                >
+                  <Terminal size={13} />
+                  <span>{t('nav.terminal')} ({totalSessions})</span>
+                </button>
+              )}
 
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setActiveView('tasks')}
-            >
-              <ListChecks size={14} />
-              <span>{t('dash.taskBoard')} ({openTasks.length})</span>
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setActiveView('cicd')}
-            >
-              <GitBranch size={14} />
-              <span>
-                CI/CD ({pipelines.filter((p) => p.overallStatus === 'awaiting_approval').length})
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setActiveView('github')}
-            >
-              <GitMerge size={14} />
-              <span>
-                GitHub MCP (
-                {
-                  githubPullRequests.filter(
-                    (pr) => pr.status !== 'merged' && pr.status !== 'closed'
-                  ).length
-                }{' '}
-                PR)
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setActiveView('chat')}
-            >
-              <MessageSquare size={14} />
-              <span>
-                Chat ({chatGroups.reduce((sum, g) => sum + g.unreadCount, 0)})
-              </span>
-            </button>
-
-            {user?.role === 'superadmin' && (
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => setActiveView('nodes')}
+                className="btn btn-secondary btn-sm dash-sync-btn"
+                onClick={() => {
+                  setLastSync(new Date().toLocaleTimeString(locale));
+                  void refreshAllData();
+                }}
+                disabled={nodesLoading}
+                title={t('dash.sync')}
               >
-                <Plus size={14} />
-                <span>{t('dash.setupPc')}</span>
+                <RefreshCw size={13} className={nodesLoading ? 'spin' : ''} />
+                <span>{t('dash.sync')}</span>
+                <span className="dash-sync-time">{lastSync}</span>
               </button>
-            )}
+            </div>
           </div>
+
+          <aside className="dash-hero-spotlight" aria-label={t('dash.priorityHub')}>
+            <div className="dash-spotlight-head">
+              <span className="dash-spotlight-label">{t('dash.priorityHub')}</span>
+              <span className="dash-spotlight-sync">
+                <Clock size={11} aria-hidden="true" />
+                {lastSync}
+              </span>
+            </div>
+
+            <div className="dash-priority-grid">
+              <button
+                type="button"
+                className="dash-priority-tile is-tasks"
+                onClick={() => setActiveView('tasks')}
+              >
+                <div className="dash-tile-top">
+                  <span className="dash-tile-icon is-indigo" aria-hidden="true">
+                    <ListChecks size={14} />
+                  </span>
+                  <span className="dash-tile-tag">{t('dash.openLabel')}</span>
+                </div>
+                <strong className="dash-tile-count">{openTasks.length}</strong>
+                <span className="dash-tile-name">{t('dash.taskBoard')}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`dash-priority-tile is-cicd ${awaitingApprovalCount > 0 ? 'has-attention' : ''}`}
+                onClick={() => setActiveView('cicd')}
+              >
+                <div className="dash-tile-top">
+                  <span className="dash-tile-icon is-amber" aria-hidden="true">
+                    <GitBranch size={14} />
+                  </span>
+                  <span className="dash-tile-tag">{t('dash.approvalLabel')}</span>
+                </div>
+                <strong className="dash-tile-count">{awaitingApprovalCount}</strong>
+                <span className="dash-tile-name">CI/CD</span>
+              </button>
+
+              <button
+                type="button"
+                className="dash-priority-tile is-github"
+                onClick={() => setActiveView('github')}
+              >
+                <div className="dash-tile-top">
+                  <span className="dash-tile-icon is-cyan" aria-hidden="true">
+                    <GitMerge size={14} />
+                  </span>
+                  <span className="dash-tile-tag">{t('dash.openPrLabel')}</span>
+                </div>
+                <strong className="dash-tile-count">{openPrCount}</strong>
+                <span className="dash-tile-name">GitHub MCP</span>
+              </button>
+
+              <button
+                type="button"
+                className={`dash-priority-tile is-chat ${unreadChatCount > 0 ? 'has-attention' : ''}`}
+                onClick={() => setActiveView('chat')}
+              >
+                <div className="dash-tile-top">
+                  <span className="dash-tile-icon is-purple" aria-hidden="true">
+                    <MessageSquare size={14} />
+                  </span>
+                  <span className="dash-tile-tag">{t('dash.unreadLabel')}</span>
+                </div>
+                <strong className="dash-tile-count">{unreadChatCount}</strong>
+                <span className="dash-tile-name">{t('nav.chat')}</span>
+              </button>
+            </div>
+          </aside>
         </section>
 
         {/* Nixtio-Style Studio Bento Overview */}
