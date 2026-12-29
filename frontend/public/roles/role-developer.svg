@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="bg-dv" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#1a3474"/>
+      <stop offset="60%" stop-color="#0d1736"/>
+      <stop offset="100%" stop-color="#06070c"/>
+    </radialGradient>
+    <linearGradient id="glass-dv" x1="22" y1="22" x2="106" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#34d399" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#064e3b" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="edge-dv" x1="22" y1="22" x2="106" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a7f3d0" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.22"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg-dv)"/>
+  <rect x="22" y="22" width="84" height="84" rx="22" fill="url(#glass-dv)" stroke="url(#edge-dv)" stroke-width="2"/>
+  <path d="M51 50L37 64L51 78" stroke="#a7f3d0" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M77 50L91 64L77 78" stroke="#a7f3d0" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M68 45L60 83" stroke="#34d399" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

@@ -7,10 +7,12 @@
 
 import { useState } from 'react';
 import { FileText, RefreshCw } from 'lucide-react';
-import { ROLE_LABELS } from '../../shared/config/constants';
+import { ROLE_LABELS, ROLE_LOGO_PATHS } from '../../shared/config/constants';
+import { useI18n } from '../../shared/i18n/languages';
 import { useAppStore } from '../../shared/store/useAppStore';
 
 export function AuditView() {
+  const { t, locale } = useI18n();
   const auditLogs = useAppStore((s) => s.auditLogs);
   const auditLoading = useAppStore((s) => s.auditLoading);
   const refreshAuditLogs = useAppStore((s) => s.refreshAuditLogs);
@@ -35,11 +37,8 @@ export function AuditView() {
       <div className="page-container">
         <header className="page-header">
           <div>
-            <h1 className="page-title">Audit Log Aktivitas</h1>
-            <p className="page-subtitle">
-              Catatan akses login, sesi tmux, Plain Bash, peluncuran AI Agent, perubahan PC/user,
-              dan aksi yang ditolak oleh RBAC.
-            </p>
+            <h1 className="page-title">{t('audit.title')}</h1>
+            <p className="page-subtitle">{t('audit.subtitle')}</p>
           </div>
           <div className="page-header-actions">
             <button
@@ -49,7 +48,7 @@ export function AuditView() {
               disabled={auditLoading}
             >
               <RefreshCw size={14} className={auditLoading ? 'spin' : ''} />
-              <span>Refresh</span>
+              <span>{t('common.refresh')}</span>
             </button>
           </div>
         </header>
@@ -59,7 +58,7 @@ export function AuditView() {
             <input
               type="text"
               className="text-input filter-search"
-              placeholder="Filter user, aksi, node, atau target..."
+              placeholder={t('audit.filterPlaceholder')}
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
             />
@@ -69,9 +68,9 @@ export function AuditView() {
               onChange={(e) => setStatusFilter(e.target.value as 'all' | 'ok' | 'denied')}
               aria-label="Filter status audit"
             >
-              <option value="all">Semua Status</option>
+              <option value="all">{t('common.all')}</option>
               <option value="ok">OK</option>
-              <option value="denied">Ditolak (Denied)</option>
+              <option value="denied">Denied</option>
             </select>
           </div>
 
@@ -79,32 +78,40 @@ export function AuditView() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Waktu</th>
-                  <th>Aktor</th>
-                  <th>Aksi</th>
-                  <th>PC / Node</th>
-                  <th>Target</th>
-                  <th>Status</th>
+                  <th>{t('audit.colTime')}</th>
+                  <th>{t('audit.colActor')}</th>
+                  <th>{t('audit.colAction')}</th>
+                  <th>{t('audit.colNode')}</th>
+                  <th>{t('audit.colTarget')}</th>
+                  <th>{t('audit.colStatus')}</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="empty-cell">
-                      <FileText size={16} aria-hidden="true" /> Tidak ada catatan audit yang cocok.
+                      <FileText size={16} aria-hidden="true" /> {t('audit.emptyMsg')}
                     </td>
                   </tr>
                 ) : (
                   filtered.map((entry) => (
                     <tr key={entry.id}>
                       <td className="mono-cell">
-                        {new Date(entry.timestamp).toLocaleString('id-ID')}
+                        {new Date(entry.timestamp).toLocaleString(locale)}
                       </td>
                       <td>
-                        <code>{entry.actorUsername}</code>{' '}
-                        <span className={`role-badge role-${entry.actorRole}`}>
-                          {ROLE_LABELS[entry.actorRole]}
-                        </span>
+                        <div className="audit-actor-cell">
+                          <img
+                            src={ROLE_LOGO_PATHS[entry.actorRole]}
+                            alt=""
+                            className="role-logo-xs"
+                            aria-hidden="true"
+                          />
+                          <code>{entry.actorUsername}</code>
+                          <span className={`role-badge role-${entry.actorRole}`}>
+                            {ROLE_LABELS[entry.actorRole]}
+                          </span>
+                        </div>
                       </td>
                       <td>
                         <code>{entry.action}</code>

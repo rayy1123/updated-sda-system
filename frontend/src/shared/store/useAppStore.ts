@@ -6,7 +6,12 @@
  */
 
 import { create } from 'zustand';
-import { makeSessionKey, TERMINAL_THEMES } from '../config/constants';
+import {
+  canAccessTerminal,
+  isManagerRole,
+  makeSessionKey,
+  TERMINAL_THEMES,
+} from '../config/constants';
 import { ApiError, mockApi } from '../services/mockApi';
 import { terminalManager } from '../../features/terminal/engine/terminalManager';
 import type {
@@ -14,24 +19,97 @@ import type {
   AppRoute,
   AuditLogEntry,
   AuthUser,
+  ChatGroup,
+  ChatMessage,
   ConnectionStatus,
+  CreateChatGroupPayload,
   CreateNodePayload,
+  CreatePipelinePayload,
+  CreatePullRequestPayload,
+  CreateTaskPayload,
   CreateUserPayload,
+  GitHubMcpConfig,
+  GitHubMergeStrategy,
+  GitHubPullRequest,
+  GitHubRepoRule,
+  LanguageId,
   PcNode,
+  PcProject,
+  PipelineConfig,
+  PipelineRun,
+  PipelineStageId,
   PortalView,
   SdaUser,
+  SendChatMessagePayload,
   SessionInfo,
   SessionRef,
+  TeamTask,
   TerminalMode,
   TerminalSize,
   TerminalThemeId,
+  UpdateTaskPayload,
   UserRole,
 } from '../types';
 
 const STORAGE_THEME_KEY = 'sda.ui.theme';
+const STORAGE_LANG_KEY = 'sda.ui.language';
 const STORAGE_FONT_KEY = 'sda.ui.fontSize';
+const STORAGE_NAV_SIDE_KEY = 'sda.ui.sidebarSide';
+const STORAGE_DOCK_OPEN_KEY = 'sda.ui.linuxDockOpen';
 const MIN_FONT_SIZE = 11;
 const MAX_FONT_SIZE = 22;
+
+const SUPPORTED_LANGUAGES: readonly LanguageId[] = [
+  'id',
+  'en',
+  'jp',
+  'kr',
+  'zh',
+  'de',
+  'fr',
+  'es',
+  'pt',
+  'ar',
+];
+
+function loadInitialLanguage(): LanguageId {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_LANG_KEY) as LanguageId | null;
+    if (saved && SUPPORTED_LANGUAGES.includes(saved)) {
+      return saved;
+    }
+  } catch {
+    // ignore
+  }
+  return 'id';
+}
+
+function applyLanguageToDocument(lang: LanguageId) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lang === 'jp' ? 'ja' : lang === 'kr' ? 'ko' : lang;
+  }
+}
+
+function loadInitialSidebarSide(): 'left' | 'right' {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_NAV_SIDE_KEY);
+    if (saved === 'right') return 'right';
+  } catch {
+    // ignore
+  }
+  return 'left';
+}
+
+function loadInitialDockOpen(): boolean {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_DOCK_OPEN_KEY);
+    if (saved === 'true') return true;
+    if (saved === 'false') return false;
+  } catch {
+    // ignore
+  }
+  return typeof window !== 'undefined' ? window.innerWidth >= 1220 : true;
+}
 
 function loadInitialTheme(): TerminalThemeId {
   try {
@@ -85,6 +163,7 @@ interface AppState {
   activeView: PortalView;
 
   nodes: PcNode[];
+  projects: PcProject[];
   nodesLoading: boolean;
   selectedNodeId: string | null;
 
@@ -96,12 +175,30 @@ interface AppState {
 
   users: SdaUser[];
   usersLoading: boolean;
+  teamRoster: SdaUser[];
+  tasks: TeamTask[];
+  tasksLoading: boolean;
+  pipelines: PipelineRun[];
+  pipelineConfig: PipelineConfig | null;
+  pipelinesLoading: boolean;
+  chatGroups: ChatGroup[];
+  chatMessages: ChatMessage[];
+  activeChatGroupId: string | null;
+  chatLoading: boolean;
+  githubConfig: GitHubMcpConfig | null;
+  githubRepos: GitHubRepoRule[];
+  githubPullRequests: GitHubPullRequest[];
+  githubLoading: boolean;
   auditLogs: AuditLogEntry[];
   auditLoading: boolean;
 
   sidebarOpen: boolean;
+  sidebarSide: 'left' | 'right';
+  linuxDockOpen: boolean;
+  linuxDockSide: 'left' | 'right';
   isFullscreen: boolean;
   themeId: TerminalThemeId;
+  language: LanguageId;
   fontSize: number;
   searchOpen: boolean;
   keybarOpen: boolean;
@@ -127,6 +224,12 @@ interface AppState {
   ) => Promise<void>;
 
   createNode: (payload: CreateNodePayload) => Promise<PcNode>;
+  createProject: (
+    nodeId: string,
+    name: string,
+    path?: string,
+    branch?: string
+  ) => Promise<PcProject>;
   rescanNodeClis: (nodeId: string) => Promise<void>;
   toggleNodeStatus: (nodeId: string) => Promise<void>;
   deleteNode: (nodeId: string) => Promise<void>;
@@ -137,8 +240,17 @@ interface AppState {
     name: string,
     launcher: AiCliId,
     cwd: string,
-    startupCommand?: string
+    startupCommand?: string,
+    ownerUsername?: string
   ) => Promise<void>;
+  provisionTmuxSlot: (
+    nodeId: string,
+    name: string,
+    launcher: AiCliId,
+    cwd: string,
+    ownerUsername?: string
+  ) => Promise<void>;
+  openTaskWorkspace: (task: TeamTask) => Promise<void>;
   selectSession: (ref: SessionRef) => void;
   showTerminalHub: () => void;
   reconnectActiveSession: () => void;
@@ -147,6 +259,38 @@ interface AppState {
   renameSession: (ref: SessionRef, newName: string) => Promise<boolean>;
   setSessionStatus: (sessionKey: string, status: ConnectionStatus) => void;
   setTerminalSize: (size: TerminalSize) => void;
+
+  refreshTasks: () => Promise<void>;
+  createTask: (payload: CreateTaskPayload) => Promise<TeamTask>;
+  updateTask: (taskId: string, updates: UpdateTaskPayload) => Promise<void>;
+  deleteTask: (taskId: string) => Promise<void>;
+
+  refreshPipelines: () => Promise<void>;
+  triggerPipeline: (payload: CreatePipelinePayload) => Promise<PipelineRun>;
+  advancePipelineStage: (pipelineId: string, stageId: PipelineStageId) => Promise<void>;
+  rollbackPipeline: (pipelineId: string) => Promise<void>;
+  updatePipelineConfig: (updates: Partial<PipelineConfig>) => Promise<void>;
+
+  refreshChat: (groupId?: string) => Promise<void>;
+  selectChatGroup: (groupId: string) => Promise<void>;
+  createChatGroup: (payload: CreateChatGroupPayload) => Promise<ChatGroup>;
+  sendChatMessage: (payload: SendChatMessagePayload) => Promise<void>;
+
+  refreshGitHub: () => Promise<void>;
+  updateGitHubConfig: (updates: Partial<GitHubMcpConfig>) => Promise<void>;
+  saveGitHubRepoRule: (payload: {
+    id?: string;
+    projectId: string;
+    repoFullName?: string;
+    baseBranch: string;
+    enabled: boolean;
+    requirePrReview: boolean;
+    allowDirectPush: boolean;
+    mergeStrategy: GitHubMergeStrategy;
+  }) => Promise<void>;
+  createPullRequest: (payload: CreatePullRequestPayload) => Promise<GitHubPullRequest>;
+  approvePullRequest: (prId: string) => Promise<void>;
+  mergePullRequest: (prId: string, strategy?: GitHubMergeStrategy) => Promise<void>;
 
   refreshUsers: () => Promise<void>;
   createUser: (payload: CreateUserPayload) => Promise<void>;
@@ -158,8 +302,12 @@ interface AppState {
 
   setSidebarOpen: (open: boolean) => void;
   toggleSidebar: () => void;
+  setLinuxDockOpen: (open: boolean) => void;
+  toggleLinuxDock: () => void;
+  swapSidebars: () => void;
   setFullscreen: (active: boolean) => void;
   setTheme: (themeId: TerminalThemeId) => void;
+  setLanguage: (language: LanguageId) => void;
   adjustFontSize: (delta: number) => void;
   resetFontSize: () => void;
   setSearchOpen: (open: boolean) => void;
@@ -180,6 +328,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeView: 'dashboard',
 
   nodes: [],
+  projects: [],
   nodesLoading: false,
   selectedNodeId: null,
 
@@ -191,12 +340,30 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   users: [],
   usersLoading: false,
+  teamRoster: [],
+  tasks: [],
+  tasksLoading: false,
+  pipelines: [],
+  pipelineConfig: null,
+  pipelinesLoading: false,
+  chatGroups: [],
+  chatMessages: [],
+  activeChatGroupId: null,
+  chatLoading: false,
+  githubConfig: null,
+  githubRepos: [],
+  githubPullRequests: [],
+  githubLoading: false,
   auditLogs: [],
   auditLoading: false,
 
   sidebarOpen: true,
+  sidebarSide: loadInitialSidebarSide(),
+  linuxDockOpen: loadInitialDockOpen(),
+  linuxDockSide: loadInitialSidebarSide() === 'left' ? 'right' : 'left',
   isFullscreen: false,
   themeId: loadInitialTheme(),
+  language: loadInitialLanguage(),
   fontSize: loadInitialFontSize(),
   searchOpen: false,
   keybarOpen: typeof window !== 'undefined' ? window.innerWidth < 900 : false,
@@ -207,6 +374,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   initApp: async () => {
     applyThemeToDocument(get().themeId);
+    applyLanguageToDocument(get().language);
     terminalManager.setFontSize(get().fontSize);
 
     const requestedRoute = parseRouteFromPathname(window.location.pathname);
@@ -280,11 +448,22 @@ export const useAppStore = create<AppState>((set, get) => ({
       route: 'landing',
       activeView: 'dashboard',
       nodes: [],
+      projects: [],
       selectedNodeId: null,
       sessions: [],
       activeSession: null,
       sessionStatuses: {},
       users: [],
+      teamRoster: [],
+      tasks: [],
+      pipelines: [],
+      pipelineConfig: null,
+      chatGroups: [],
+      chatMessages: [],
+      activeChatGroupId: null,
+      githubConfig: null,
+      githubRepos: [],
+      githubPullRequests: [],
       auditLogs: [],
       createModalOpen: false,
       createModalNodeId: null,
@@ -296,26 +475,30 @@ export const useAppStore = create<AppState>((set, get) => ({
   setActiveView: (view: PortalView) => {
     const user = get().user;
     if (!user) return;
-    if (view === 'terminal' && user.role === 'viewer') {
+    if (view === 'terminal' && !canAccessTerminal(user.role)) {
       get().showToast('Role Viewer hanya memiliki akses read-only ke Dashboard.');
       return;
     }
     if (view === 'nodes' && user.role !== 'superadmin') {
-      get().showToast('Menu Manajemen PC hanya untuk Superadmin.');
+      get().showToast('Menu Setup PC & tmux hanya untuk Superadmin.');
       return;
     }
-    if (
-      (view === 'users' || view === 'audit') &&
-      user.role !== 'superadmin' &&
-      user.role !== 'admin'
-    ) {
-      get().showToast('Menu ini hanya untuk Superadmin & Admin.');
+    if ((view === 'users' || view === 'audit') && !isManagerRole(user.role)) {
+      get().showToast('Menu ini hanya untuk Superadmin, Project Manager, & Admin.');
       return;
     }
 
     set({ activeView: view });
     if (view === 'terminal') {
       window.setTimeout(() => terminalManager.fitActive(), 120);
+    } else if (view === 'tasks') {
+      void get().refreshTasks();
+    } else if (view === 'cicd') {
+      void get().refreshPipelines();
+    } else if (view === 'chat') {
+      void get().refreshChat();
+    } else if (view === 'github') {
+      void get().refreshGitHub();
     } else if (view === 'users') {
       void get().refreshUsers();
     } else if (view === 'audit') {
@@ -327,18 +510,40 @@ export const useAppStore = create<AppState>((set, get) => ({
     const user = get().user;
     if (!user) return;
 
-    set({ nodesLoading: true, sessionsLoading: true });
+    set({
+      nodesLoading: true,
+      sessionsLoading: true,
+      tasksLoading: true,
+      pipelinesLoading: true,
+    });
     try {
-      const [nodes, sessions] = await Promise.all([
-        mockApi.listNodes(),
-        mockApi.listSessions(),
-      ]);
+      const [nodes, projects, sessions, tasks, teamRoster, pipelines, pipelineConfig, chatGroups, ghState] =
+        await Promise.all([
+          mockApi.listNodes(),
+          mockApi.listProjects(),
+          mockApi.listSessions(),
+          mockApi.listTasks(),
+          mockApi.listTeamRoster(),
+          mockApi.listPipelines(),
+          mockApi.getPipelineConfig(),
+          mockApi.listChatGroups(),
+          mockApi.getGitHubState(),
+        ]);
 
       const currentSelected = get().selectedNodeId;
       const validSelected =
         currentSelected && nodes.some((n) => n.id === currentSelected)
           ? currentSelected
           : (nodes.find((n) => n.status === 'online')?.id ?? nodes[0]?.id ?? null);
+
+      const currentChatId = get().activeChatGroupId;
+      const validChatId =
+        currentChatId && chatGroups.some((g) => g.id === currentChatId)
+          ? currentChatId
+          : (chatGroups[0]?.id ?? null);
+      const chatMessages = validChatId
+        ? await mockApi.listChatMessages(validChatId)
+        : [];
 
       const prevStatuses = get().sessionStatuses;
       const nextStatuses: Record<string, ConnectionStatus> = {};
@@ -349,19 +554,37 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       set({
         nodes,
+        projects,
         selectedNodeId: validSelected,
         sessions,
+        tasks,
+        teamRoster,
+        pipelines,
+        pipelineConfig,
+        chatGroups,
+        activeChatGroupId: validChatId,
+        chatMessages,
+        githubConfig: ghState.config,
+        githubRepos: ghState.repos,
+        githubPullRequests: ghState.pullRequests,
         sessionStatuses: nextStatuses,
         nodesLoading: false,
         sessionsLoading: false,
+        tasksLoading: false,
+        pipelinesLoading: false,
       });
 
-      if (user.role === 'superadmin' || user.role === 'admin') {
+      if (isManagerRole(user.role)) {
         void get().refreshUsers();
         void get().refreshAuditLogs();
       }
     } catch {
-      set({ nodesLoading: false, sessionsLoading: false });
+      set({
+        nodesLoading: false,
+        sessionsLoading: false,
+        tasksLoading: false,
+        pipelinesLoading: false,
+      });
     }
   },
 
@@ -393,7 +616,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectNode: (nodeId: string, switchToTerminal = false) => {
     const user = get().user;
     if (!user) return;
-    if (switchToTerminal && user.role === 'viewer') {
+    if (switchToTerminal && !canAccessTerminal(user.role)) {
       get().showToast('Role Viewer tidak dapat membuka terminal.');
       return;
     }
@@ -416,7 +639,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   openNodeTerminal: async (nodeId, mode, preferredLauncher) => {
     const user = get().user;
     if (!user) return;
-    if (user.role === 'viewer') {
+    if (!canAccessTerminal(user.role)) {
       get().showToast('Role Viewer hanya memiliki akses read-only.');
       return;
     }
@@ -489,6 +712,21 @@ export const useAppStore = create<AppState>((set, get) => ({
     return created;
   },
 
+  createProject: async (
+    nodeId: string,
+    name: string,
+    path?: string,
+    branch?: string
+  ) => {
+    const created = await mockApi.createProject({ nodeId, name, path, branch });
+    await get().refreshAllData();
+    const node = get().nodes.find((n) => n.id === nodeId);
+    get().showToast(
+      `Project "${created.name}" ditambahkan ke ${node?.code ?? 'Server PC'}`
+    );
+    return created;
+  },
+
   rescanNodeClis: async (nodeId: string) => {
     try {
       const updated = await mockApi.rescanNodeClis(nodeId);
@@ -528,7 +766,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  createAndOpenSession: async (nodeId, mode, name, launcher, cwd, startupCommand) => {
+  createAndOpenSession: async (
+    nodeId,
+    mode,
+    name,
+    launcher,
+    cwd,
+    startupCommand,
+    ownerUsername
+  ) => {
     const created = await mockApi.createSession({
       nodeId,
       mode,
@@ -536,6 +782,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       launcher,
       startupCommand,
       cwd,
+      ownerUsername,
     });
     await get().refreshAllData();
     get().selectSession({
@@ -544,6 +791,69 @@ export const useAppStore = create<AppState>((set, get) => ({
       name: created.name,
     });
     get().showToast(`Sesi "${created.name}" (${created.launcherLabel}) aktif`);
+  },
+
+  provisionTmuxSlot: async (nodeId, name, launcher, cwd, ownerUsername) => {
+    const created = await mockApi.createSession({
+      nodeId,
+      mode: 'tmux',
+      name,
+      launcher,
+      cwd,
+      ownerUsername,
+    });
+    await get().refreshAllData();
+    get().showToast(
+      `Slot tmux "${created.name}" disiapkan (${created.ownerUsername})`
+    );
+  },
+
+  openTaskWorkspace: async (task: TeamTask) => {
+    const user = get().user;
+    if (!user || !canAccessTerminal(user.role)) {
+      get().showToast('Role Viewer tidak memiliki akses ke terminal workspace.');
+      return;
+    }
+
+    const node = get().nodes.find((n) => n.id === task.nodeId);
+    if (!node) {
+      get().showToast('PC target untuk task ini tidak ditemukan di akses Anda.');
+      return;
+    }
+    if (node.status !== 'online') {
+      get().showToast(
+        `${node.code} (${node.hostname}) sedang offline — hubungi Superadmin atau PM.`
+      );
+      return;
+    }
+
+    const existing = get().sessions.find(
+      (s) =>
+        s.nodeId === task.nodeId &&
+        s.mode === 'tmux' &&
+        s.name === task.tmuxSessionName
+    );
+    if (existing) {
+      get().selectSession({
+        nodeId: existing.nodeId,
+        mode: 'tmux',
+        name: existing.name,
+      });
+      return;
+    }
+
+    const cliAvailable =
+      task.launcher === 'shell' ||
+      node.installedClis.some((cli) => cli.id === task.launcher);
+    await get().createAndOpenSession(
+      task.nodeId,
+      'tmux',
+      task.tmuxSessionName,
+      cliAvailable ? task.launcher : 'shell',
+      task.cwd || '~/projects/sda-web',
+      undefined,
+      task.assigneeUsername
+    );
   },
 
   selectSession: (ref: SessionRef) => {
@@ -734,9 +1044,228 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ terminalSize: size });
   },
 
+  refreshTasks: async () => {
+    const user = get().user;
+    if (!user) return;
+    set({ tasksLoading: true });
+    try {
+      const tasks = await mockApi.listTasks();
+      set({ tasks, tasksLoading: false });
+    } catch {
+      set({ tasksLoading: false });
+    }
+  },
+
+  createTask: async (payload: CreateTaskPayload) => {
+    const created = await mockApi.createTask(payload);
+    await get().refreshAllData();
+    get().showToast(
+      `Task ${created.code} di-assign ke ${created.assigneeUsername} (${created.tmuxSessionName})`
+    );
+    return created;
+  },
+
+  updateTask: async (taskId: string, updates: UpdateTaskPayload) => {
+    try {
+      const updated = await mockApi.updateTask(taskId, updates);
+      await get().refreshTasks();
+      await get().refreshChat();
+      void get().refreshAuditLogs();
+      get().showToast(`Task ${updated.code} diperbarui`);
+    } catch (err) {
+      get().showToast(err instanceof ApiError ? err.message : 'Gagal memperbarui task.');
+    }
+  },
+
+  deleteTask: async (taskId: string) => {
+    try {
+      await mockApi.deleteTask(taskId);
+      await get().refreshTasks();
+      void get().refreshAuditLogs();
+      get().showToast('Task dihapus.');
+    } catch (err) {
+      get().showToast(err instanceof ApiError ? err.message : 'Gagal menghapus task.');
+    }
+  },
+
+  refreshPipelines: async () => {
+    const user = get().user;
+    if (!user) return;
+    set({ pipelinesLoading: true });
+    try {
+      const [pipelines, pipelineConfig] = await Promise.all([
+        mockApi.listPipelines(),
+        mockApi.getPipelineConfig(),
+      ]);
+      set({ pipelines, pipelineConfig, pipelinesLoading: false });
+    } catch {
+      set({ pipelinesLoading: false });
+    }
+  },
+
+  triggerPipeline: async (payload: CreatePipelinePayload) => {
+    const created = await mockApi.triggerPipeline(payload);
+    await get().refreshPipelines();
+    await get().refreshChat();
+    void get().refreshAuditLogs();
+    get().showToast(`Pipeline ${created.code} dijalankan`);
+    return created;
+  },
+
+  advancePipelineStage: async (pipelineId: string, stageId: PipelineStageId) => {
+    try {
+      const updated = await mockApi.advancePipelineStage(pipelineId, stageId);
+      await get().refreshPipelines();
+      await get().refreshChat();
+      void get().refreshAuditLogs();
+      get().showToast(
+        stageId === 'deploy'
+          ? `${updated.code} berhasil deploy ke Production`
+          : `${updated.code} stage ${stageId.toUpperCase()} selesai`
+      );
+    } catch (err) {
+      get().showToast(err instanceof ApiError ? err.message : 'Gagal memajukan pipeline.');
+    }
+  },
+
+  rollbackPipeline: async (pipelineId: string) => {
+    try {
+      const updated = await mockApi.rollbackPipeline(pipelineId);
+      await get().refreshPipelines();
+      await get().refreshChat();
+      void get().refreshAuditLogs();
+      get().showToast(`${updated.code} di-rollback`);
+    } catch (err) {
+      get().showToast(err instanceof ApiError ? err.message : 'Gagal rollback pipeline.');
+    }
+  },
+
+  updatePipelineConfig: async (updates: Partial<PipelineConfig>) => {
+    try {
+      const pipelineConfig = await mockApi.updatePipelineConfig(updates);
+      set({ pipelineConfig });
+      void get().refreshAuditLogs();
+      get().showToast('Aturan alur CI/CD diperbarui');
+    } catch (err) {
+      get().showToast(err instanceof ApiError ? err.message : 'Gagal mengubah aturan CI/CD.');
+    }
+  },
+
+  refreshChat: async (groupId?: string) => {
+    const user = get().user;
+    if (!user) return;
+    set({ chatLoading: true });
+    try {
+      const chatGroups = await mockApi.listChatGroups();
+      const targetId =
+        groupId ?? get().activeChatGroupId ?? chatGroups[0]?.id ?? null;
+      const chatMessages = targetId
+        ? await mockApi.listChatMessages(targetId)
+        : [];
+      set({
+        chatGroups,
+        activeChatGroupId: targetId,
+        chatMessages,
+        chatLoading: false,
+      });
+    } catch {
+      set({ chatLoading: false });
+    }
+  },
+
+  selectChatGroup: async (groupId: string) => {
+    await mockApi.markGroupRead(groupId);
+    await get().refreshChat(groupId);
+  },
+
+  createChatGroup: async (payload: CreateChatGroupPayload) => {
+    const created = await mockApi.createChatGroup(payload);
+    await get().refreshChat(created.id);
+    void get().refreshAuditLogs();
+    get().showToast(`Grup ${created.name} dibuat`);
+    return created;
+  },
+
+  sendChatMessage: async (payload: SendChatMessagePayload) => {
+    await mockApi.sendChatMessage(payload);
+    await get().refreshChat(payload.groupId);
+  },
+
+  refreshGitHub: async () => {
+    const user = get().user;
+    if (!user) return;
+    set({ githubLoading: true });
+    try {
+      const gh = await mockApi.getGitHubState();
+      set({
+        githubConfig: gh.config,
+        githubRepos: gh.repos,
+        githubPullRequests: gh.pullRequests,
+        githubLoading: false,
+      });
+    } catch {
+      set({ githubLoading: false });
+    }
+  },
+
+  updateGitHubConfig: async (updates: Partial<GitHubMcpConfig>) => {
+    const updated = await mockApi.updateGitHubConfig(updates);
+    await get().refreshGitHub();
+    await get().refreshChat();
+    void get().refreshAuditLogs();
+    get().showToast(`GitHub Organization "${updated.organization}" & MCP diperbarui`);
+  },
+
+  saveGitHubRepoRule: async (payload) => {
+    const saved = await mockApi.saveGitHubRepoRule(payload);
+    await get().refreshGitHub();
+    await get().refreshChat();
+    void get().refreshAuditLogs();
+    get().showToast(
+      `Project "${saved.projectName}" (${saved.repoFullName} · base: ${saved.baseBranch}) tersimpan`
+    );
+  },
+
+  createPullRequest: async (payload: CreatePullRequestPayload) => {
+    const created = await mockApi.createPullRequest(payload);
+    await get().refreshGitHub();
+    await get().refreshChat();
+    void get().refreshAuditLogs();
+    get().showToast(
+      `PR #${created.number} dibuka & notifikasi dikirim ke General Information`
+    );
+    return created;
+  },
+
+  approvePullRequest: async (prId: string) => {
+    try {
+      const pr = await mockApi.approvePullRequest(prId);
+      await get().refreshGitHub();
+      await get().refreshChat();
+      void get().refreshAuditLogs();
+      get().showToast(`PR #${pr.number} di-approve`);
+    } catch (err) {
+      get().showToast(err instanceof ApiError ? err.message : 'Gagal approve PR.');
+    }
+  },
+
+  mergePullRequest: async (prId: string, strategy?: GitHubMergeStrategy) => {
+    try {
+      const pr = await mockApi.mergePullRequest(prId, strategy);
+      await get().refreshGitHub();
+      await get().refreshChat();
+      void get().refreshAuditLogs();
+      get().showToast(
+        `PR #${pr.number} di-merge ke ${pr.baseBranch} · Notif terkirim ke #company-general`
+      );
+    } catch (err) {
+      get().showToast(err instanceof ApiError ? err.message : 'Gagal merge PR.');
+    }
+  },
+
   refreshUsers: async () => {
     const user = get().user;
-    if (!user || (user.role !== 'superadmin' && user.role !== 'admin')) return;
+    if (!user || !isManagerRole(user.role)) return;
     set({ usersLoading: true });
     try {
       const users = await mockApi.listUsers();
@@ -748,16 +1277,14 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   createUser: async (payload: CreateUserPayload) => {
     const created = await mockApi.createUser(payload);
-    await get().refreshUsers();
-    void get().refreshAuditLogs();
+    await get().refreshAllData();
     get().showToast(`User "${created.username}" (${created.role}) berhasil dibuat`);
   },
 
   updateUserAssignment: async (userId, updates) => {
     try {
       const updated = await mockApi.updateUserAssignment(userId, updates);
-      await get().refreshUsers();
-      void get().refreshAuditLogs();
+      await get().refreshAllData();
       get().showToast(`Akses "${updated.username}" diperbarui`);
     } catch (err) {
       get().showToast(err instanceof ApiError ? err.message : 'Gagal memperbarui user.');
@@ -766,7 +1293,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   refreshAuditLogs: async () => {
     const user = get().user;
-    if (!user || (user.role !== 'superadmin' && user.role !== 'admin')) return;
+    if (!user || !isManagerRole(user.role)) return;
     set({ auditLoading: true });
     try {
       const auditLogs = await mockApi.listAuditLogs();
@@ -785,10 +1312,42 @@ export const useAppStore = create<AppState>((set, get) => ({
     get().setSidebarOpen(!get().sidebarOpen);
   },
 
+  setLinuxDockOpen: (open: boolean) => {
+    try {
+      window.localStorage.setItem(STORAGE_DOCK_OPEN_KEY, String(open));
+    } catch {
+      // ignore
+    }
+    set({ linuxDockOpen: open });
+    window.setTimeout(() => terminalManager.fitActive(), 180);
+  },
+
+  toggleLinuxDock: () => {
+    get().setLinuxDockOpen(!get().linuxDockOpen);
+  },
+
+  swapSidebars: () => {
+    const nextSide = get().sidebarSide === 'left' ? 'right' : 'left';
+    const nextDockSide = nextSide === 'left' ? 'right' : 'left';
+    try {
+      window.localStorage.setItem(STORAGE_NAV_SIDE_KEY, nextSide);
+    } catch {
+      // ignore
+    }
+    set({ sidebarSide: nextSide, linuxDockSide: nextDockSide });
+    window.setTimeout(() => terminalManager.fitActive(), 180);
+    get().showToast(
+      nextDockSide === 'right'
+        ? 'Navigasi di Kiri · Panel Linux & Bash di Kanan'
+        : 'Panel Linux & Bash di Kiri · Navigasi di Kanan'
+    );
+  },
+
   setFullscreen: (active: boolean) => {
     set({
       isFullscreen: active,
       sidebarOpen: !active,
+      linuxDockOpen: active ? false : get().linuxDockOpen,
     });
     window.setTimeout(() => terminalManager.fitActive(), 160);
   },
@@ -801,6 +1360,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       // ignore
     }
     set({ themeId });
+  },
+
+  setLanguage: (language: LanguageId) => {
+    applyLanguageToDocument(language);
+    try {
+      window.localStorage.setItem(STORAGE_LANG_KEY, language);
+    } catch {
+      // ignore
+    }
+    set({ language });
   },
 
   adjustFontSize: (delta: number) => {

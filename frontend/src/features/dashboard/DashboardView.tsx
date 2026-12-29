@@ -9,10 +9,16 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
-  Bot,
+  Bell,
+  Check,
+  ChevronDown,
   Clock,
   Cpu,
+  GitBranch,
+  GitMerge,
   HardDrive,
+  ListChecks,
+  MessageSquare,
   Monitor,
   Pause,
   Play,
@@ -24,11 +30,24 @@ import {
   Sparkles,
   SquareTerminal,
   Terminal,
-  Zap,
 } from 'lucide-react';
-import { ROLE_LABELS } from '../../shared/config/constants';
+import {
+  canAccessTerminal,
+  CLI_LOGO_PATHS,
+  isManagerRole,
+  ROLE_LABELS,
+  ROLE_LOGO_PATHS,
+} from '../../shared/config/constants';
+import { useI18n, type TranslationKey } from '../../shared/i18n/languages';
 import { useAppStore } from '../../shared/store/useAppStore';
-import type { InstalledAiCliId, PcNode } from '../../shared/types';
+import type { InstalledAiCliId, PcNode, TaskStatus } from '../../shared/types';
+
+const TASK_STATUS_KEYS: Record<TaskStatus, TranslationKey> = {
+  todo: 'taskStatus.todo',
+  in_progress: 'taskStatus.in_progress',
+  in_review: 'taskStatus.in_review',
+  done: 'taskStatus.done',
+};
 
 function getUsageTone(percent: number): 'ok' | 'warn' | 'high' {
   if (percent >= 80) return 'high';
@@ -172,23 +191,30 @@ function CpuRingGauge({ percent, label, size = 60 }: RingGaugeProps) {
 }
 
 export function DashboardView() {
+  const { t, locale } = useI18n();
   const user = useAppStore((s) => s.user);
   const nodes = useAppStore((s) => s.nodes);
   const sessions = useAppStore((s) => s.sessions);
+  const tasks = useAppStore((s) => s.tasks);
+  const pipelines = useAppStore((s) => s.pipelines);
+  const chatGroups = useAppStore((s) => s.chatGroups);
+  const githubPullRequests = useAppStore((s) => s.githubPullRequests);
   const nodesLoading = useAppStore((s) => s.nodesLoading);
 
   const refreshAllData = useAppStore((s) => s.refreshAllData);
   const tickLiveMetrics = useAppStore((s) => s.tickLiveMetrics);
   const openNodeTerminal = useAppStore((s) => s.openNodeTerminal);
+  const openTaskWorkspace = useAppStore((s) => s.openTaskWorkspace);
   const selectSession = useAppStore((s) => s.selectSession);
   const setActiveView = useAppStore((s) => s.setActiveView);
 
   const [liveEnabled, setLiveEnabled] = useState(true);
-  const [lastSync, setLastSync] = useState(() => new Date().toLocaleTimeString('id-ID'));
+  const [lastSync, setLastSync] = useState(() => new Date().toLocaleTimeString(locale));
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline'>('all');
   const [cliFilter, setCliFilter] = useState<InstalledAiCliId | 'all'>('all');
   const [cpuHistories, setCpuHistories] = useState<Record<string, number[]>>({});
+  const [heroDrawer, setHeroDrawer] = useState<'none' | 'pool' | 'role'>('none');
 
   useEffect(() => {
     if (!liveEnabled) return;
@@ -230,9 +256,17 @@ export function DashboardView() {
     () => sessions.filter((s) => s.mode === 'shell'),
     [sessions]
   );
-  const aiSessions = useMemo(
-    () => tmuxSessions.filter((s) => s.launcher !== 'shell'),
-    [tmuxSessions]
+  const openTasks = useMemo(
+    () => tasks.filter((t) => t.status !== 'done'),
+    [tasks]
+  );
+  const inReviewTasks = useMemo(
+    () => tasks.filter((t) => t.status === 'in_review'),
+    [tasks]
+  );
+  const myTasks = useMemo(
+    () => openTasks.filter((t) => t.assigneeUsername === user?.username),
+    [openTasks, user?.username]
   );
 
   const avgCpu =
@@ -302,41 +336,166 @@ export function DashboardView() {
     });
   }, [nodes, searchQuery, statusFilter, cliFilter]);
 
-  const isViewer = user?.role === 'viewer';
+  const isViewer = !canAccessTerminal(user?.role);
   const totalSessions = tmuxSessions.length + plainShells.length;
   const tmuxRatioPct =
     totalSessions > 0 ? Math.round((tmuxSessions.length / totalSessions) * 100) : 50;
+  const unreadChatCount = chatGroups.reduce((sum, g) => sum + g.unreadCount, 0);
+  const doneTasksCount = tasks.filter((t) => t.status === 'done').length;
+  const sprintCompletionPct =
+    tasks.length > 0
+      ? Math.round(
+          ((doneTasksCount + inReviewTasks.length * 0.6) / tasks.length) * 100
+        )
+      : 79;
+  const fleetEfficiencyPct =
+    nodes.length > 0
+      ? Math.round((onlineNodes.length / nodes.length) * 100)
+      : 89;
+  const tickTotal = 40;
+  const activeTicks = Math.round((sprintCompletionPct / 100) * tickTotal);
+
+  function getTickColor(index: number): string | undefined {
+    if (index >= activeTicks) return undefined;
+    const ratio = index / (tickTotal - 1);
+    if (ratio < 0.28) return '#e55c5c';
+    if (ratio < 0.58) return '#e5a44c';
+    return '#34c77b';
+  }
 
   return (
     <div className="page-scroll dash-canvas">
       <div className="page-container dash-container">
-        {/* Animated Command Hero Banner */}
+        {/* Crisp Architectural Command Header */}
         <section className="dash-hero anim-rise" style={{ animationDelay: '0ms' }}>
-          <div className="dash-hero-glow" aria-hidden="true" />
           <div className="dash-hero-copy">
             <div className="dash-hero-badges">
-              <span className="dash-pulse-pill">
+              <button
+                type="button"
+                className={`dash-flag-btn is-pool ${heroDrawer === 'pool' ? 'is-open' : ''}`}
+                onClick={() => setHeroDrawer((d) => (d === 'pool' ? 'none' : 'pool'))}
+                aria-expanded={heroDrawer === 'pool'}
+                title="Klik untuk melihat status cepat server PC"
+              >
                 <span className="pulse-dot" aria-hidden="true" />
+                <span className="flag-icon-chip is-emerald" aria-hidden="true">
+                  <Server size={12} />
+                </span>
                 <span>
-                  {onlineNodes.length}/{nodes.length} PC Online
+                  {onlineNodes.length}/{nodes.length} PC Pool Online
                 </span>
-              </span>
+                <ChevronDown
+                  size={13}
+                  className={`flag-chevron ${heroDrawer === 'pool' ? 'is-open' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+
               {user && (
-                <span className={`role-badge role-${user.role}`}>
-                  {ROLE_LABELS[user.role]}
-                </span>
+                <button
+                  type="button"
+                  className={`dash-flag-btn is-role role-${user.role} ${heroDrawer === 'role' ? 'is-open' : ''}`}
+                  onClick={() => setHeroDrawer((d) => (d === 'role' ? 'none' : 'role'))}
+                  aria-expanded={heroDrawer === 'role'}
+                  title="Klik untuk melihat identitas role & cakupan akses"
+                >
+                  <img
+                    src={ROLE_LOGO_PATHS[user.role]}
+                    alt=""
+                    className="flag-role-logo"
+                    aria-hidden="true"
+                  />
+                  <span>{ROLE_LABELS[user.role]}</span>
+                  <span className="flag-sub-tag">@{user.username}</span>
+                  <ChevronDown
+                    size={13}
+                    className={`flag-chevron ${heroDrawer === 'role' ? 'is-open' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
               )}
-              <span className="dash-subtle-pill">
+
+              <button
+                type="button"
+                className="dash-flag-btn is-sync"
+                onClick={() => {
+                  setLastSync(new Date().toLocaleTimeString('id-ID'));
+                  void refreshAllData();
+                }}
+                disabled={nodesLoading}
+                title="Klik untuk sinkronisasi telemetri sekarang"
+              >
+                <RefreshCw
+                  size={12}
+                  className={nodesLoading ? 'spin' : ''}
+                  aria-hidden="true"
+                />
                 <Clock size={11} aria-hidden="true" />
                 <span>Sync {lastSync}</span>
-              </span>
+              </button>
             </div>
 
-            <h1 className="dash-hero-title">SDA Command Center</h1>
+            {heroDrawer === 'pool' && (
+              <div className="dash-flag-drawer" role="region" aria-label="Quick Server Pool Status">
+                {nodes.map((node) => (
+                  <button
+                    key={node.id}
+                    type="button"
+                    className={`dash-drawer-chip ${node.status === 'online' ? 'is-online' : 'is-offline'}`}
+                    disabled={node.status !== 'online' || isViewer}
+                    onClick={() => void openNodeTerminal(node.id)}
+                  >
+                    <span
+                      className={`status-dot ${node.status === 'online' ? 'status-connected' : 'status-disconnected'}`}
+                      aria-hidden="true"
+                    />
+                    <strong>{node.code}</strong>
+                    <span className="muted-mono">{node.hostname}</span>
+                    <span>
+                      {node.status === 'online'
+                        ? `CPU ${node.metrics.cpuPercent}%`
+                        : 'Offline'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {heroDrawer === 'role' && user && (
+              <div className="dash-flag-drawer is-role-drawer" role="region" aria-label="Detail Akses Role">
+                <img
+                  src={ROLE_LOGO_PATHS[user.role]}
+                  alt=""
+                  className="role-logo-md"
+                  aria-hidden="true"
+                />
+                <div className="dash-role-drawer-copy">
+                  <strong>
+                    {user.displayName} · {ROLE_LABELS[user.role]}
+                  </strong>
+                  <span>
+                    {user.role === 'superadmin'
+                      ? t('dash.roleSuperadmin')
+                      : isManagerRole(user.role)
+                        ? t('dash.roleManager')
+                        : isViewer
+                          ? t('dash.roleViewer')
+                          : t('dash.roleEngineer')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() => setActiveView(isManagerRole(user.role) ? 'users' : 'tasks')}
+                >
+                  {isManagerRole(user.role) ? t('nav.users') : t('nav.taskBoard')}
+                </button>
+              </div>
+            )}
+
+            <h1 className="dash-hero-title">{t('dash.heroTitle')}</h1>
             <p className="dash-hero-subtitle">
-              Halo, <strong>{user?.displayName ?? user?.username}</strong>. Pantau kesehatan PC
-              terdaftar secara live, kelola sesi <code>tmux</code> &amp; <code>Plain Bash</code>,
-              serta luncurkan AI Coding Agent langsung dari satu layar.
+              {t('dash.heroSubtitle', { user: user?.displayName ?? user?.username ?? 'User' })}
             </p>
           </div>
 
@@ -345,72 +504,317 @@ export function DashboardView() {
               type="button"
               className={`btn btn-secondary btn-sm ${liveEnabled ? 'is-live-btn' : ''}`}
               onClick={() => setLiveEnabled((prev) => !prev)}
-              title={liveEnabled ? 'Jeda simulasi metrik live' : 'Aktifkan simulasi metrik live'}
             >
               {liveEnabled ? <Pause size={13} /> : <Play size={13} />}
-              <span>{liveEnabled ? 'Live 3s' : 'Paused'}</span>
+              <span>{liveEnabled ? t('dash.live3s') : t('dash.paused')}</span>
             </button>
 
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => {
-                setLastSync(new Date().toLocaleTimeString('id-ID'));
+                setLastSync(new Date().toLocaleTimeString(locale));
                 void refreshAllData();
               }}
               disabled={nodesLoading}
             >
               <RefreshCw size={13} className={nodesLoading ? 'spin' : ''} />
-              <span>Sync</span>
+              <span>{t('dash.sync')}</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setActiveView('tasks')}
+            >
+              <ListChecks size={14} />
+              <span>{t('dash.taskBoard')} ({openTasks.length})</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setActiveView('cicd')}
+            >
+              <GitBranch size={14} />
+              <span>
+                CI/CD ({pipelines.filter((p) => p.overallStatus === 'awaiting_approval').length})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setActiveView('github')}
+            >
+              <GitMerge size={14} />
+              <span>
+                GitHub MCP (
+                {
+                  githubPullRequests.filter(
+                    (pr) => pr.status !== 'merged' && pr.status !== 'closed'
+                  ).length
+                }{' '}
+                PR)
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setActiveView('chat')}
+            >
+              <MessageSquare size={14} />
+              <span>
+                Chat ({chatGroups.reduce((sum, g) => sum + g.unreadCount, 0)})
+              </span>
             </button>
 
             {user?.role === 'superadmin' && (
               <button
                 type="button"
-                className="btn btn-primary btn-sm lp-cta-glow"
+                className="btn btn-primary btn-sm"
                 onClick={() => setActiveView('nodes')}
               >
                 <Plus size={14} />
-                <span>Daftarkan PC</span>
+                <span>{t('dash.setupPc')}</span>
               </button>
             )}
           </div>
         </section>
 
-        {/* Rich Telemetry KPI Strip with Staggered Entrance */}
-        <section className="dash-kpi-grid" aria-label="Ringkasan Telemetri Fleet">
-          <article
-            className="dash-kpi-card accent-blue anim-rise"
-            style={{ animationDelay: '60ms' }}
-          >
+        {/* Nixtio-Style Studio Bento Overview */}
+        <section
+          className="nx-bento-grid anim-rise"
+          style={{ animationDelay: '30ms' }}
+          aria-label="Ringkasan Tim, Performa & Server Pool"
+        >
+          {/* Left Tall Royal-Indigo Sprint & Workspace Card */}
+          <article className="nx-tall-card">
+            <div className="nx-tall-top">
+              <div className="nx-dock-pills">
+                <button
+                  type="button"
+                  className="nx-icon-circle"
+                  onClick={() => setActiveView('tasks')}
+                  title="Buka Team Task Board"
+                  aria-label="Buka Team Task Board"
+                >
+                  <ListChecks size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="nx-icon-circle"
+                  onClick={() => setActiveView('cicd')}
+                  title="Buka CI/CD Pipeline"
+                  aria-label="Buka CI/CD Pipeline"
+                >
+                  <GitBranch size={15} />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="nx-icon-circle"
+                onClick={() => setActiveView('chat')}
+                title="Buka Company Chat & Progress Feed"
+                aria-label="Notifikasi Company Chat"
+              >
+                <Bell size={16} />
+                {unreadChatCount > 0 && (
+                  <span className="nx-badge-dot">{unreadChatCount}</span>
+                )}
+              </button>
+            </div>
+
+            <div>
+              <h2 className="nx-team-title">{t('dash.sprintTitle')}</h2>
+              <p className="nx-team-sub">{t('dash.sprintSub')}</p>
+            </div>
+
+            <div className="nx-checklist">
+              {tasks.slice(0, 4).map((t) => {
+                const node = nodes.find((n) => n.id === t.nodeId);
+                const isOnline = node?.status === 'online';
+                const isDone = t.status === 'done';
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className="nx-check-row"
+                    disabled={!isOnline || isViewer}
+                    onClick={() => void openTaskWorkspace(t)}
+                    title={
+                      isOnline
+                        ? `Buka ${node?.code}:${t.tmuxSessionName}`
+                        : 'PC target offline'
+                    }
+                  >
+                    <span className="nx-check-left">
+                      <span className="task-code" style={{ color: '#a5b4fc' }}>
+                        {t.code}
+                      </span>
+                      <span>
+                        {t.title} ({node?.code ?? 'PC'}:{t.tmuxSessionName})
+                      </span>
+                    </span>
+                    <span className={`nx-check-box ${isDone ? 'is-done' : ''}`}>
+                      {isDone && <Check size={11} />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="nx-folder-stack">
+              <div className="nx-folder-back">
+                <span>{t('dash.qaReviewCount', { count: inReviewTasks.length })}</span>
+                <span>Staging PC-3</span>
+              </div>
+              <button
+                type="button"
+                className="nx-folder-front"
+                onClick={() => setActiveView('tasks')}
+              >
+                <div>
+                  <strong>{t('dash.boardProgressTitle')}</strong>
+                  <div>
+                    <span>
+                      {t('dash.boardProgressMeta', {
+                        done: doneTasksCount,
+                        total: tasks.length,
+                        active: openTasks.length,
+                      })}
+                    </span>
+                  </div>
+                </div>
+                <Plus size={18} />
+              </button>
+            </div>
+          </article>
+
+          {/* Right Column: Segmented Tick Performance + Frosted Squad Folder */}
+          <div className="nx-right-stack">
+            <article className="nx-perf-card">
+              <div className="nx-perf-head">
+                <h2>{t('dash.opsTitle')}</h2>
+                <p>{t('dash.opsSub')}</p>
+              </div>
+
+              <div className="nx-score-row">
+                <div className="nx-hero-percent">{sprintCompletionPct},1%</div>
+                <div className="nx-score-caption">
+                  {t('card.scoreCaption')}
+                </div>
+              </div>
+
+              <div className="nx-tick-meter" aria-hidden="true">
+                {Array.from({ length: tickTotal }).map((_, idx) => {
+                  const bg = getTickColor(idx);
+                  return (
+                    <span
+                      key={idx}
+                      className={`nx-tick ${bg ? '' : 'is-inactive'}`}
+                      style={bg ? { backgroundColor: bg } : undefined}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="nx-perf-foot">
+                <span>
+                  {t('dash.opsQueue', {
+                    count: pipelines.filter((p) => p.overallStatus === 'awaiting_approval').length,
+                  })}
+                </span>
+                <div>
+                  {t('dash.opsFleetOnline')}: <strong>{fleetEfficiencyPct}%</strong>
+                </div>
+              </div>
+            </article>
+
+            <article className="nx-glass-card">
+              <div className="nx-avatar-orbit" aria-hidden="true">
+                <div className="nx-avatar-bubble sm">
+                  <img src={ROLE_LOGO_PATHS.backend} alt="" className="nx-avatar-img" />
+                </div>
+                <div className="nx-avatar-bubble md pm">
+                  <img src={ROLE_LOGO_PATHS.project_manager} alt="" className="nx-avatar-img" />
+                </div>
+                <div className="nx-avatar-bubble lg">
+                  <img src={ROLE_LOGO_PATHS.superadmin} alt="" className="nx-avatar-img" />
+                </div>
+                <div className="nx-avatar-bubble md qa">
+                  <img src={ROLE_LOGO_PATHS.qa} alt="" className="nx-avatar-img" />
+                </div>
+                <div className="nx-avatar-bubble sm">
+                  <img src={ROLE_LOGO_PATHS.frontend} alt="" className="nx-avatar-img" />
+                </div>
+              </div>
+
+              <div className="nx-glass-folder">
+                <div className="nx-glass-head">
+                  <h3>{t('dash.squadTitle')}</h3>
+                  <button
+                    type="button"
+                    className="nx-icon-circle"
+                    onClick={() => setActiveView('tasks')}
+                    title={t('dash.openTaskBoard')}
+                    aria-label={t('dash.openTaskBoard')}
+                  >
+                    <Plus size={16} />
+                  </button>
+                </div>
+
+                <div className="nx-glass-metrics">
+                  <div className="nx-glass-row">
+                    <span>{t('dash.pcOnlineRow')}</span>
+                    <strong>
+                      {onlineNodes.length} / {nodes.length} PC
+                    </strong>
+                  </div>
+                  <div className="nx-glass-row">
+                    <span>{t('dash.slotsRow')}</span>
+                    <strong>{t('dash.activeCount', { count: totalSessions })}</strong>
+                  </div>
+                  <div className="nx-glass-row">
+                    <span>{t('dash.chatUnreadRow')}</span>
+                    <strong>{unreadChatCount}</strong>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        {/* Telemetry & Team KPI Strip */}
+        <section className="dash-kpi-grid" aria-label={t('dash.kpiPcPool')}>
+          <article className="dash-kpi-card anim-rise" style={{ animationDelay: '40ms' }}>
             <div className="dash-kpi-top">
-              <span className="dash-kpi-label">Fleet Availability</span>
-              <span className="dash-kpi-icon tone-blue">
+              <span className="dash-kpi-label">{t('dash.kpiPcPool')}</span>
+              <span className="dash-kpi-icon">
                 <Server size={15} aria-hidden="true" />
               </span>
             </div>
             <div className="dash-kpi-main">
               <span className="dash-kpi-num">{onlineNodes.length}</span>
-              <span className="dash-kpi-unit">/ {nodes.length} PC Online</span>
+              <span className="dash-kpi-unit">{t('dash.kpiPcOnlineUnit', { total: nodes.length })}</span>
             </div>
             <div className="dash-node-dots" aria-label="Status tiap PC">
               {nodes.map((n) => (
                 <span
                   key={n.id}
                   className={`mini-health-bar ${n.status === 'online' ? 'is-on' : 'is-off'}`}
-                  title={`${n.name}: ${n.status.toUpperCase()}`}
+                  title={`${n.code} (${n.name}): ${n.status.toUpperCase()}`}
                 />
               ))}
             </div>
           </article>
 
-          <article
-            className="dash-kpi-card accent-green anim-rise"
-            style={{ animationDelay: '120ms' }}
-          >
+          <article className="dash-kpi-card anim-rise" style={{ animationDelay: '80ms' }}>
             <div className="dash-kpi-top">
-              <span className="dash-kpi-label">Dual-Mode Terminal</span>
-              <span className="dash-kpi-icon tone-green">
+              <span className="dash-kpi-label">{t('dash.kpiSlots')}</span>
+              <span className="dash-kpi-icon">
                 <Terminal size={15} aria-hidden="true" />
               </span>
             </div>
@@ -420,7 +824,7 @@ export function DashboardView() {
                 {tmuxSessions.length} tmux · {plainShells.length} bash
               </span>
             </div>
-            <div className="split-ratio-bar" title="Perbandingan sesi tmux vs Plain Bash">
+            <div className="split-ratio-bar" title="tmux / Plain Bash">
               <div className="split-ratio-tmux" style={{ width: `${tmuxRatioPct}%` }} />
               <div
                 className="split-ratio-shell"
@@ -429,38 +833,34 @@ export function DashboardView() {
             </div>
           </article>
 
-          <article
-            className="dash-kpi-card accent-purple anim-rise"
-            style={{ animationDelay: '180ms' }}
-          >
+          <article className="dash-kpi-card anim-rise" style={{ animationDelay: '120ms' }}>
             <div className="dash-kpi-top">
-              <span className="dash-kpi-label">AI Coding Agents</span>
-              <span className="dash-kpi-icon tone-purple">
-                <Bot size={15} aria-hidden="true" />
+              <span className="dash-kpi-label">{t('dash.kpiTasks')}</span>
+              <span className="dash-kpi-icon">
+                <ListChecks size={15} aria-hidden="true" />
               </span>
             </div>
             <div className="dash-kpi-main">
-              <span className="dash-kpi-num">{aiSessions.length}</span>
-              <span className="dash-kpi-unit">agent berjalan di tmux</span>
+              <span className="dash-kpi-num">{openTasks.length}</span>
+              <span className="dash-kpi-unit">
+                {t('dash.kpiTasksUnit', { mine: myTasks.length, review: inReviewTasks.length })}
+              </span>
             </div>
             <div className="dash-kpi-foot">
-              <Zap size={12} aria-hidden="true" />
-              <span>
-                {cliInventory
-                  .slice(0, 3)
-                  .map((c) => c.name)
-                  .join(' · ') || 'Belum ada AI CLI'}
-              </span>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setActiveView('tasks')}
+              >
+                {t('dash.openTaskBoard')}
+              </button>
             </div>
           </article>
 
-          <article
-            className="dash-kpi-card accent-cyan anim-rise"
-            style={{ animationDelay: '240ms' }}
-          >
+          <article className="dash-kpi-card anim-rise" style={{ animationDelay: '160ms' }}>
             <div className="dash-kpi-top">
-              <span className="dash-kpi-label">Beban CPU &amp; RAM Fleet</span>
-              <span className="dash-kpi-icon tone-cyan">
+              <span className="dash-kpi-label">{t('dash.kpiFleetLoad')}</span>
+              <span className="dash-kpi-icon">
                 <Activity size={15} aria-hidden="true" />
               </span>
             </div>
@@ -496,7 +896,7 @@ export function DashboardView() {
             <Search size={14} aria-hidden="true" />
             <input
               type="text"
-              placeholder="Cari PC, hostname, IP, lokasi, atau AI CLI..."
+              placeholder={t('dash.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -508,21 +908,21 @@ export function DashboardView() {
               className={`filter-pill ${statusFilter === 'all' ? 'is-active' : ''}`}
               onClick={() => setStatusFilter('all')}
             >
-              Semua ({nodes.length})
+              {t('common.all')} ({nodes.length})
             </button>
             <button
               type="button"
               className={`filter-pill ${statusFilter === 'online' ? 'is-active' : ''}`}
               onClick={() => setStatusFilter('online')}
             >
-              Online ({onlineNodes.length})
+              {t('common.online')} ({onlineNodes.length})
             </button>
             <button
               type="button"
               className={`filter-pill ${statusFilter === 'offline' ? 'is-active' : ''}`}
               onClick={() => setStatusFilter('offline')}
             >
-              Offline ({offlineNodes.length})
+              {t('common.offline')} ({offlineNodes.length})
             </button>
           </div>
 
@@ -533,7 +933,7 @@ export function DashboardView() {
                 className={`filter-chip ${cliFilter === 'all' ? 'is-active' : ''}`}
                 onClick={() => setCliFilter('all')}
               >
-                Semua CLI
+                {t('dash.allCli')}
               </button>
               {cliInventory.map((cli) => (
                 <button
@@ -544,7 +944,13 @@ export function DashboardView() {
                     setCliFilter((prev) => (prev === cli.id ? 'all' : cli.id))
                   }
                 >
-                  {cli.name}
+                  <img
+                    src={CLI_LOGO_PATHS[cli.id]}
+                    alt=""
+                    className="cli-logo-xs"
+                    aria-hidden="true"
+                  />
+                  <span>{cli.name}</span>
                   <span className="filter-chip-count">{cli.count}</span>
                 </button>
               ))}
@@ -599,6 +1005,7 @@ export function DashboardView() {
                               }
                               aria-hidden="true"
                             />
+                            <span className="pc-code-tag">{node.code}</span>
                             <h2 className="fleet-card-name">{node.name}</h2>
                             <span className="conn-pill">
                               {node.connectionType.toUpperCase()}
@@ -612,7 +1019,7 @@ export function DashboardView() {
                         <span
                           className={`status-badge ${isOnline ? 'status-connected' : 'status-disconnected'}`}
                         >
-                          {isOnline ? 'Online' : 'Offline'}
+                          {isOnline ? t('common.online') : t('common.offline')}
                         </span>
                       </div>
 
@@ -623,7 +1030,7 @@ export function DashboardView() {
                           <div className="metric-item">
                             <div className="metric-label-row">
                               <span>
-                                <Cpu size={11} aria-hidden="true" /> RAM
+                                <Cpu size={11} aria-hidden="true" /> {t('card.ram')}
                               </span>
                               <strong>
                                 {node.metrics.ramUsedGb}/{node.metrics.ramTotalGb} GB ({ramPct}%)
@@ -640,7 +1047,7 @@ export function DashboardView() {
                           <div className="metric-item">
                             <div className="metric-label-row">
                               <span>
-                                <HardDrive size={11} aria-hidden="true" /> Disk
+                                <HardDrive size={11} aria-hidden="true" /> {t('card.disk')}
                               </span>
                               <strong>{node.metrics.diskUsedPercent}%</strong>
                             </div>
@@ -653,8 +1060,8 @@ export function DashboardView() {
                           </div>
                         </div>
 
-                        <div className="fleet-spark-col" title="Riwayat CPU live">
-                          <span className="fleet-spark-label">CPU Live</span>
+                        <div className="fleet-spark-col" title={t('card.cpuLive')}>
+                          <span className="fleet-spark-label">{t('card.cpuLive')}</span>
                           <MiniSparkline
                             values={nodeHistory}
                             color={getToneColor(node.metrics.cpuPercent)}
@@ -668,19 +1075,32 @@ export function DashboardView() {
 
                       <div className="fleet-hw-strip">
                         <span>{node.os}</span>
-                        <span>User: {node.targetLinuxUser}</span>
-                        <span>Up: {node.metrics.uptime}</span>
+                        <span>
+                          {t('card.user')}: {node.targetLinuxUser}
+                        </span>
+                        <span>
+                          tmux: {nodeSessions.filter((s) => s.mode === 'tmux').length}/
+                          {node.maxTmuxSlots}
+                        </span>
+                        <span>
+                          {t('card.tasks')}:{' '}
+                          {openTasks.filter((task) => task.nodeId === node.id).length}
+                        </span>
+                        <span>
+                          {t('card.up')}:{' '}
+                          {isOnline && node.metrics.uptime !== 'Offline'
+                            ? node.metrics.uptime
+                            : t('common.offline')}
+                        </span>
                       </div>
 
                       <div className="fleet-section">
                         <div className="fleet-section-head">
                           <Sparkles size={12} aria-hidden="true" />
-                          <span>AI CLI Tersedia ({node.installedClis.length})</span>
+                          <span>{t('dash.aiCliAvail', { count: node.installedClis.length })}</span>
                         </div>
                         {node.installedClis.length === 0 ? (
-                          <span className="muted-text">
-                            Belum ada AI CLI terdeteksi (tersedia tmux &amp; Plain Bash)
-                          </span>
+                          <span className="muted-text">{t('card.noCli')}</span>
                         ) : (
                           <div className="cli-chip-list">
                             {node.installedClis.map((cli) => (
@@ -696,7 +1116,12 @@ export function DashboardView() {
                                 }
                                 onClick={() => void openNodeTerminal(node.id, 'tmux', cli.id)}
                               >
-                                <Bot size={12} aria-hidden="true" />
+                                <img
+                                  src={CLI_LOGO_PATHS[cli.id]}
+                                  alt=""
+                                  className="cli-logo-sm"
+                                  aria-hidden="true"
+                                />
                                 <span>{cli.name}</span>
                                 <span className="cli-ver">{cli.version}</span>
                               </button>
@@ -709,7 +1134,7 @@ export function DashboardView() {
                         <div className="fleet-section">
                           <div className="fleet-section-head">
                             <Radio size={12} aria-hidden="true" />
-                            <span>Sesi Aktif ({nodeSessions.length})</span>
+                            <span>{t('dash.activeSessions', { count: nodeSessions.length })}</span>
                           </div>
                           <div className="session-pill-row">
                             {nodeSessions.slice(0, 4).map((s) => (
@@ -752,7 +1177,7 @@ export function DashboardView() {
                           onClick={() => void openNodeTerminal(node.id, 'tmux')}
                         >
                           <Terminal size={14} />
-                          <span>{isViewer ? 'Read-Only' : 'Buka tmux'}</span>
+                          <span>{isViewer ? t('common.readOnly') : t('dash.openTmux')}</span>
                           {!isViewer && <ArrowUpRight size={13} />}
                         </button>
                       </div>
@@ -763,13 +1188,72 @@ export function DashboardView() {
             )}
           </section>
 
-          {/* Right Rail: Live Agents & AI CLI Matrix */}
-          <aside className="dash-rail" aria-label="Radar Sesi & AI Agent Aktif">
-            <div className="rail-card anim-rise" style={{ animationDelay: '340ms' }}>
+          {/* Right Rail: Team Tasks + Active Sessions + AI CLI Matrix */}
+          <aside className="dash-rail" aria-label="Task Tim & Radar Sesi Aktif">
+            <div className="rail-card is-priority-tasks anim-rise" style={{ animationDelay: '240ms' }}>
               <div className="rail-card-head">
                 <div>
-                  <h3>Active Agents &amp; Sessions</h3>
-                  <p>Lompat langsung ke sesi tmux atau Plain Bash yang berjalan</p>
+                  <h3>{t('dash.railTasksTitle')}</h3>
+                  <p>{t('dash.railTasksSub')}</p>
+                </div>
+                <button
+                  type="button"
+                  className="rail-link-pill"
+                  onClick={() => setActiveView('tasks')}
+                >
+                  {t('common.all')} ({openTasks.length})
+                </button>
+              </div>
+
+              {openTasks.length === 0 ? (
+                <div className="rail-empty">Semua task tim sudah selesai.</div>
+              ) : (
+                <div className="rail-session-list">
+                  {openTasks.slice(0, 4).map((task) => {
+                    const node = nodes.find((n) => n.id === task.nodeId);
+                    const isOnline = node?.status === 'online';
+                    return (
+                      <button
+                        key={task.id}
+                        type="button"
+                        className="rail-session-item rail-task-item"
+                        disabled={!isOnline || isViewer}
+                        onClick={() => void openTaskWorkspace(task)}
+                      >
+                        <div className="rail-task-top">
+                          <span className="rail-task-code-wrap">
+                            <img
+                              src={ROLE_LOGO_PATHS[task.targetRole]}
+                              alt=""
+                              className="role-logo-xs"
+                              aria-hidden="true"
+                            />
+                            <span className="task-code">{task.code}</span>
+                          </span>
+                          <span className={`rail-status-tag status-${task.status}`}>
+                            {t(TASK_STATUS_KEYS[task.status])}
+                          </span>
+                        </div>
+                        <strong className="rail-task-title">{task.title}</strong>
+                        <div className="rail-session-meta">
+                          <span>@{task.assigneeUsername}</span>
+                          <span>·</span>
+                          <span>
+                            {node?.code ?? 'PC'}:{task.tmuxSessionName}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="rail-card anim-rise" style={{ animationDelay: '300ms' }}>
+              <div className="rail-card-head">
+                <div>
+                  <h3>{t('dash.railSessionsTitle')}</h3>
+                  <p>{t('dash.railSessionsSub')}</p>
                 </div>
                 <span className="count-pill">{sessions.length}</span>
               </div>
@@ -799,25 +1283,30 @@ export function DashboardView() {
                       >
                         <div className="rail-session-top">
                           <span className="rail-session-name">
-                            {isAi ? (
-                              <Bot size={13} className="rail-ai-icon" aria-hidden="true" />
-                            ) : s.mode === 'shell' ? (
-                              <SquareTerminal size={13} aria-hidden="true" />
-                            ) : (
-                              <Terminal size={13} aria-hidden="true" />
-                            )}
+                            <img
+                              src={
+                                isAi
+                                  ? CLI_LOGO_PATHS[s.launcher]
+                                  : s.mode === 'tmux'
+                                    ? '/cli/tmux.svg'
+                                    : '/cli/bash.svg'
+                              }
+                              alt=""
+                              className="rail-emblem-icon"
+                              aria-hidden="true"
+                            />
                             <span>{s.name}</span>
                           </span>
-                          <span className={`mode-pill mode-${s.mode}`}>
+                          <span className={`mode-subtag mode-${s.mode}`}>
                             {s.mode === 'tmux' ? 'tmux' : 'bash'}
                           </span>
                         </div>
                         <div className="rail-session-meta">
-                          <span>{node?.hostname ?? s.nodeId}</span>
+                          <span>{node?.code ?? node?.hostname ?? s.nodeId}</span>
                           <span>·</span>
                           <span>{s.launcherLabel}</span>
                           <span>·</span>
-                          <span>{s.ownerUsername}</span>
+                          <span>@{s.ownerUsername}</span>
                         </div>
                       </button>
                     );
@@ -829,8 +1318,8 @@ export function DashboardView() {
             <div className="rail-card anim-rise" style={{ animationDelay: '410ms' }}>
               <div className="rail-card-head">
                 <div>
-                  <h3>Inventori AI CLI Fleet</h3>
-                  <p>Klik untuk memfilter PC berdasarkan AI CLI terpasang</p>
+                  <h3>{t('dash.railCliTitle')}</h3>
+                  <p>{t('dash.railCliSub')}</p>
                 </div>
               </div>
               <div className="rail-cli-bars">
@@ -850,7 +1339,15 @@ export function DashboardView() {
                         }
                       >
                         <div className="rail-cli-label">
-                          <span>{cli.name}</span>
+                          <span className="rail-cli-name-wrap">
+                            <img
+                              src={CLI_LOGO_PATHS[cli.id]}
+                              alt=""
+                              className="cli-logo-xs"
+                              aria-hidden="true"
+                            />
+                            <span>{cli.name}</span>
+                          </span>
                           <strong>
                             {cli.count} / {nodes.length} PC
                           </strong>

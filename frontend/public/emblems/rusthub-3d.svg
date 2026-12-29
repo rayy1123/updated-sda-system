@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="hub-aura" cx="64" cy="64" r="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7c72ff" stop-opacity="0.6"/>
+      <stop offset="55%" stop-color="#4f46e5" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#05060c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hub-cube" x1="18" y1="16" x2="110" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#292363"/>
+      <stop offset="55%" stop-color="#111026"/>
+      <stop offset="100%" stop-color="#070712"/>
+    </linearGradient>
+    <linearGradient id="hub-rim" x1="18" y1="16" x2="110" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e0e7ff" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#7c72ff" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#312e81" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="hub-pulse" x1="34" y1="42" x2="94" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="50%" stop-color="#c4b5fd"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#080914"/>
+  <circle cx="64" cy="64" r="54" fill="url(#hub-aura)"/>
+  <rect x="16" y="16" width="96" height="96" rx="24" fill="url(#hub-cube)" stroke="url(#hub-rim)" stroke-width="2.5"/>
+  <path d="M24 38C24 27 31 22 42 22H86C97 22 104 27 104 38" stroke="#ffffff" stroke-opacity="0.2" stroke-width="2" stroke-linecap="round"/>
+  <path d="M32 66H46L54 44L66 84L75 56L82 66H96" stroke="url(#hub-pulse)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="96" cy="66" r="4.5" fill="#38bdf8"/>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="bg-sa" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#282085"/>
+      <stop offset="60%" stop-color="#110e33"/>
+      <stop offset="100%" stop-color="#06070c"/>
+    </radialGradient>
+    <linearGradient id="glass-sa" x1="20" y1="16" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="45%" stop-color="#8b5cf6" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0.5"/>
+    </linearGradient>
+    <linearGradient id="edge-sa" x1="20" y1="16" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c4b5fd" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#6d28d9" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="icon-sa" x1="40" y1="36" x2="88" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f5f3ff"/>
+      <stop offset="55%" stop-color="#c4b5fd"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg-sa)"/>
+  <circle cx="64" cy="54" r="34" fill="#8b5cf6" opacity="0.22"/>
+  <path d="M64 20L100 34V61C100 84.5 84.5 102.5 64 109C43.5 102.5 28 84.5 28 61V34L64 20Z" fill="url(#glass-sa)" stroke="url(#edge-sa)" stroke-width="2"/>
+  <path d="M44 74L40 48L54 58L64 42L74 58L88 48L84 74H44Z" fill="url(#icon-sa)"/>
+  <rect x="44" y="78" width="40" height="6" rx="3" fill="url(#icon-sa)" opacity="0.9"/>
+</svg>

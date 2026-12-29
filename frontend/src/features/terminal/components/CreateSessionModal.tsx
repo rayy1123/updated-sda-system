@@ -16,6 +16,7 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
+import { ProjectDirectoryPicker } from '../../../shared/components/ProjectDirectoryPicker';
 import { SESSION_NAME_REGEX } from '../../../shared/config/constants';
 import { ApiError } from '../../../shared/services/mockApi';
 import { useAppStore } from '../../../shared/store/useAppStore';
@@ -182,7 +183,7 @@ export function CreateSessionModal() {
                   nodes.map((n) => (
                     <option key={n.id} value={n.id}>
                       {n.status === 'online' ? '● ' : '○ '}
-                      {n.name} ({n.hostname} · {n.ipAddress})
+                      {n.code} · {n.name} ({n.hostname})
                       {n.status === 'offline' ? ' — Offline' : ''}
                     </option>
                   ))
@@ -253,14 +254,14 @@ export function CreateSessionModal() {
 
               <div className="field">
                 <label htmlFor="modal-session-cwd" className="field-label">
-                  <Folder size={12} aria-hidden="true" /> Working Directory
+                  <Folder size={12} aria-hidden="true" /> Project / Working Directory
                 </label>
-                <input
-                  id="modal-session-cwd"
-                  className="text-input mono-input"
+                <ProjectDirectoryPicker
+                  inputId="modal-session-cwd"
+                  nodeId={nodeId}
                   value={cwd}
-                  onChange={(e) => setCwd(e.target.value)}
-                  placeholder="~/projects/sda-web"
+                  onChange={setCwd}
+                  allowCreate={true}
                   disabled={submitting}
                 />
               </div>

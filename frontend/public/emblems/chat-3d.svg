@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="chat-aura" cx="64" cy="64" r="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.52"/>
+      <stop offset="55%" stop-color="#5b50f6" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#05060c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="chat-cube" x1="20" y1="16" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#271f4d"/>
+      <stop offset="52%" stop-color="#0f101e"/>
+      <stop offset="100%" stop-color="#06070d"/>
+    </linearGradient>
+    <linearGradient id="chat-rim" x1="20" y1="16" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f5d0fe" stop-opacity="0.65"/>
+      <stop offset="50%" stop-color="#8b5cf6" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="chat-bubble" x1="38" y1="40" x2="90" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f0abfc"/>
+      <stop offset="50%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#070811"/>
+  <circle cx="64" cy="64" r="54" fill="url(#chat-aura)"/>
+  <rect x="20" y="20" width="88" height="88" rx="24" fill="url(#chat-cube)" stroke="url(#chat-rim)" stroke-width="2.5"/>
+  <path d="M26 40C26 29 33 24 44 24H84C95 24 102 29 102 40" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2" stroke-linecap="round"/>
+  <path d="M40 46C40 41.5 43.5 38 48 38H80C84.5 38 88 41.5 88 46V68C88 72.5 84.5 76 80 76H58L44 87V76H48C43.5 76 40 72.5 40 68V46Z" fill="url(#chat-bubble)" fill-opacity="0.22" stroke="url(#chat-bubble)" stroke-width="4.5" stroke-linejoin="round"/>
+  <circle cx="54" cy="57" r="4" fill="#ffffff"/>
+  <circle cx="64" cy="57" r="4" fill="#e9d5ff"/>
+  <circle cx="74" cy="57" r="4" fill="#bfdbfe"/>
+</svg>

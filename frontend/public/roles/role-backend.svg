@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="bg-be" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#19336e"/>
+      <stop offset="60%" stop-color="#0d1736"/>
+      <stop offset="100%" stop-color="#06070c"/>
+    </radialGradient>
+    <linearGradient id="glass-be" x1="22" y1="20" x2="106" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#22c55e" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#052e16" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="edge-be" x1="22" y1="20" x2="106" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#bbf7d0" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#15803d" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="icon-be" x1="34" y1="34" x2="94" y2="94" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f0fdf4"/>
+      <stop offset="55%" stop-color="#86efac"/>
+      <stop offset="100%" stop-color="#22c55e"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg-be)"/>
+  <circle cx="64" cy="60" r="34" fill="#22c55e" opacity="0.2"/>
+  <rect x="22" y="20" width="84" height="88" rx="20" fill="url(#glass-be)" stroke="url(#edge-be)" stroke-width="2"/>
+  <rect x="34" y="34" width="60" height="16" rx="6" fill="url(#icon-be)"/>
+  <rect x="34" y="56" width="60" height="16" rx="6" fill="url(#icon-be)" opacity="0.86"/>
+  <rect x="34" y="78" width="60" height="16" rx="6" fill="url(#icon-be)" opacity="0.72"/>
+  <circle cx="44" cy="42" r="3" fill="#052e16"/>
+  <circle cx="44" cy="64" r="3" fill="#052e16"/>
+  <circle cx="44" cy="86" r="3" fill="#052e16"/>
+</svg>

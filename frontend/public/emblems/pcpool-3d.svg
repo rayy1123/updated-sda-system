@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="pool-aura" cx="64" cy="64" r="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22c55e" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#5b50f6" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#05060c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pool-cube" x1="18" y1="16" x2="110" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#192836"/>
+      <stop offset="55%" stop-color="#0c101b"/>
+      <stop offset="100%" stop-color="#06070d"/>
+    </linearGradient>
+    <linearGradient id="pool-rim" x1="18" y1="16" x2="110" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#bbf7d0" stop-opacity="0.6"/>
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#1e293b" stop-opacity="0.25"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#070811"/>
+  <circle cx="64" cy="64" r="54" fill="url(#pool-aura)"/>
+  <rect x="16" y="16" width="96" height="96" rx="24" fill="url(#pool-cube)" stroke="url(#pool-rim)" stroke-width="2.5"/>
+  <path d="M24 38C24 27 31 22 42 22H86C97 22 104 27 104 38" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2" stroke-linecap="round"/>
+  <rect x="35" y="38" width="58" height="52" rx="10" fill="#5b50f6" fill-opacity="0.18" stroke="#c4b5fd" stroke-width="4"/>
+  <line x1="63" y1="38" x2="63" y2="90" stroke="#c4b5fd" stroke-width="4"/>
+  <line x1="63" y1="64" x2="93" y2="64" stroke="#c4b5fd" stroke-width="4"/>
+  <circle cx="49" cy="53" r="5" fill="#4ade80"/>
+  <path d="M72 51H84" stroke="#7dd3fc" stroke-width="4" stroke-linecap="round"/>
+  <path d="M72 77H84" stroke="#e0e7ff" stroke-width="4" stroke-linecap="round"/>
+</svg>

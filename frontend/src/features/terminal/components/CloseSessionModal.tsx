@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Trash2, TriangleAlert, Unplug, X } from 'lucide-react';
+import { isEngineerRole, isManagerRole } from '../../../shared/config/constants';
 import { useAppStore } from '../../../shared/store/useAppStore';
 
 export function CloseSessionModal() {
@@ -47,9 +48,8 @@ export function CloseSessionModal() {
 
   const canKill =
     Boolean(user) &&
-    (user?.role === 'superadmin' ||
-      user?.role === 'admin' ||
-      (user?.role === 'developer' && targetSession?.ownerUsername === user.username));
+    (isManagerRole(user?.role) ||
+      (isEngineerRole(user?.role) && targetSession?.ownerUsername === user?.username));
 
   function handleBackdropClick(e: MouseEvent<HTMLDialogElement>) {
     if (e.target === dialogRef.current && !killing) {
@@ -136,8 +136,8 @@ export function CloseSessionModal() {
 
             {!canKill && targetSession && (
               <div className="form-error">
-                Sesi ini dimiliki oleh <strong>{targetSession.ownerUsername}</strong>. Role
-                Developer hanya diizinkan melakukan <strong>Detach</strong> pada sesi milik
+                Sesi ini dimiliki oleh <strong>{targetSession.ownerUsername}</strong>. Anggota
+                tim non-manager hanya diizinkan melakukan <strong>Detach</strong> pada sesi milik
                 user lain.
               </div>
             )}

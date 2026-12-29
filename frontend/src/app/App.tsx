@@ -19,6 +19,7 @@ export function App() {
 
   const initApp = useAppStore((s) => s.initApp);
   const syncRouteFromBrowser = useAppStore((s) => s.syncRouteFromBrowser);
+  const refreshAllData = useAppStore((s) => s.refreshAllData);
 
   useEffect(() => {
     void initApp();
@@ -30,6 +31,18 @@ export function App() {
       window.removeEventListener('popstate', syncRouteFromBrowser);
     };
   }, [syncRouteFromBrowser]);
+
+  useEffect(() => {
+    function handleCrossTabSync(e: StorageEvent) {
+      if (e.key === 'sda.dummy.fleet.v5' && user) {
+        void refreshAllData();
+      }
+    }
+    window.addEventListener('storage', handleCrossTabSync);
+    return () => {
+      window.removeEventListener('storage', handleCrossTabSync);
+    };
+  }, [refreshAllData, user]);
 
   if (authLoading) {
     return (

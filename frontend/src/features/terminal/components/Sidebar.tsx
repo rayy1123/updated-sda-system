@@ -5,270 +5,85 @@
  * All Rights Reserved
  */
 
-import { useState, type KeyboardEvent } from 'react';
+import { useState } from 'react';
 import {
-  Bot,
-  Check,
+  ArrowLeftRight,
+  ChevronDown,
   Download,
   FileText,
+  GitBranch,
+  GitMerge,
   LayoutDashboard,
+  ListChecks,
   LogOut,
-  Pencil,
-  Plus,
+  MessageSquare,
   RefreshCw,
   Server,
-  SquareTerminal,
   Terminal,
-  Trash2,
-  User,
   Users,
-  X,
 } from 'lucide-react';
-import { makeSessionKey, ROLE_LABELS } from '../../../shared/config/constants';
+import {
+  canAccessTerminal,
+  isManagerRole,
+  ROLE_LABELS,
+  ROLE_LOGO_PATHS,
+} from '../../../shared/config/constants';
+import { useI18n } from '../../../shared/i18n/languages';
 import { usePwaInstall } from '../../../shared/pwa/registerPwa';
 import { useAppStore } from '../../../shared/store/useAppStore';
-import type {
-  ConnectionStatus,
-  PortalView,
-  SessionInfo,
-} from '../../../shared/types';
-
-const STATUS_LABELS: Record<ConnectionStatus, string> = {
-  connected: 'Terhubung',
-  connecting: 'Menyambung',
-  disconnected: 'Terputus',
-  idle: 'Idle',
-};
+import type { PortalView } from '../../../shared/types';
 
 export function Sidebar() {
+  const { t } = useI18n();
   const user = useAppStore((s) => s.user);
   const activeView = useAppStore((s) => s.activeView);
   const nodes = useAppStore((s) => s.nodes);
   const sessions = useAppStore((s) => s.sessions);
+  const tasks = useAppStore((s) => s.tasks);
+  const pipelines = useAppStore((s) => s.pipelines);
+  const chatGroups = useAppStore((s) => s.chatGroups);
+  const githubPullRequests = useAppStore((s) => s.githubPullRequests);
   const sessionsLoading = useAppStore((s) => s.sessionsLoading);
-  const activeSession = useAppStore((s) => s.activeSession);
   const sessionStatuses = useAppStore((s) => s.sessionStatuses);
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
+  const sidebarSide = useAppStore((s) => s.sidebarSide);
+  const linuxDockOpen = useAppStore((s) => s.linuxDockOpen);
+  const linuxDockSide = useAppStore((s) => s.linuxDockSide);
 
   const navigate = useAppStore((s) => s.navigate);
   const setActiveView = useAppStore((s) => s.setActiveView);
+  const selectNode = useAppStore((s) => s.selectNode);
   const refreshAllData = useAppStore((s) => s.refreshAllData);
-  const selectSession = useAppStore((s) => s.selectSession);
-  const renameSession = useAppStore((s) => s.renameSession);
-  const openCreateModal = useAppStore((s) => s.openCreateModal);
-  const openCloseModal = useAppStore((s) => s.openCloseModal);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
+  const toggleLinuxDock = useAppStore((s) => s.toggleLinuxDock);
+  const swapSidebars = useAppStore((s) => s.swapSidebars);
   const logout = useAppStore((s) => s.logout);
   const { canInstall, promptInstall } = usePwaInstall();
 
-  const [nodeFilter, setNodeFilter] = useState<string>('all');
-  const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [draftName, setDraftName] = useState('');
-  const [renaming, setRenaming] = useState(false);
+  const [roleCardOpen, setRoleCardOpen] = useState(false);
 
-  const isViewer = user?.role === 'viewer';
+  const isViewer = !canAccessTerminal(user?.role);
   const isSuperadmin = user?.role === 'superadmin';
-  const isAdminOrHigher = user?.role === 'superadmin' || user?.role === 'admin';
-
-  const visibleSessions = sessions.filter((s) => {
-    if (nodeFilter !== 'all' && s.nodeId !== nodeFilter) return false;
-    return true;
-  });
-
-  const tmuxSessions = visibleSessions.filter((s) => s.mode === 'tmux');
-  const plainShells = visibleSessions.filter((s) => s.mode === 'shell');
-
-  function canEditSession(session: SessionInfo): boolean {
-    if (!user) return false;
-    return (
-      user.role === 'superadmin' ||
-      user.role === 'admin' ||
-      (user.role === 'developer' && session.ownerUsername === user.username)
-    );
-  }
-
-  function startInlineRename(session: SessionInfo) {
-    const key = makeSessionKey(session.nodeId, session.mode, session.name);
-    setEditingKey(key);
-    setDraftName(session.name);
-  }
-
-  function cancelInlineRename() {
-    setEditingKey(null);
-    setDraftName('');
-  }
-
-  async function commitInlineRename(session: SessionInfo) {
-    if (renaming) return;
-    const trimmed = draftName.trim();
-    if (!trimmed || trimmed === session.name) {
-      cancelInlineRename();
-      return;
-    }
-
-    setRenaming(true);
-    try {
-      const ok = await renameSession(
-        { nodeId: session.nodeId, mode: session.mode, name: session.name },
-        trimmed
-      );
-      if (ok) {
-        cancelInlineRename();
-      }
-    } finally {
-      setRenaming(false);
-    }
-  }
-
-  function handleRenameKeyDown(
-    e: KeyboardEvent<HTMLInputElement>,
-    session: SessionInfo
-  ) {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      void commitInlineRename(session);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      cancelInlineRename();
-    }
-  }
-
-  function handleSelectSession(session: SessionInfo) {
-    selectSession({
-      nodeId: session.nodeId,
-      mode: session.mode,
-      name: session.name,
-    });
-    if (window.innerWidth < 768) {
-      setSidebarOpen(false);
-    }
-  }
+  const isAdminOrHigher = isManagerRole(user?.role);
+  const openTasksCount = tasks.filter((t) => t.status !== 'done').length;
+  const awaitingDeployCount = pipelines.filter(
+    (p) => p.overallStatus === 'awaiting_approval'
+  ).length;
+  const openPrCount = githubPullRequests.filter(
+    (pr) => pr.status !== 'merged' && pr.status !== 'closed'
+  ).length;
+  const totalUnreadChat = chatGroups.reduce((sum, g) => sum + g.unreadCount, 0);
+  const connectedSessionsCount = Object.values(sessionStatuses).filter(
+    (s) => s === 'connected'
+  ).length;
+  const tmuxCount = sessions.filter((s) => s.mode === 'tmux').length;
+  const bashCount = sessions.filter((s) => s.mode === 'shell').length;
 
   function handleNav(view: PortalView) {
     setActiveView(view);
     if (window.innerWidth < 768) {
       setSidebarOpen(false);
     }
-  }
-
-  function renderSessionItem(session: SessionInfo) {
-    const key = makeSessionKey(session.nodeId, session.mode, session.name);
-    const status: ConnectionStatus = sessionStatuses[key] ?? 'idle';
-    const isActive =
-      activeView === 'terminal' &&
-      activeSession?.nodeId === session.nodeId &&
-      activeSession?.mode === session.mode &&
-      activeSession?.name === session.name;
-    const isAi = session.mode === 'tmux' && session.launcher !== 'shell';
-    const node = nodes.find((n) => n.id === session.nodeId);
-    const isEditing = editingKey === key;
-    const editable = canEditSession(session);
-
-    if (isEditing) {
-      return (
-        <div key={key} role="listitem" className="session-item is-editing">
-          <input
-            type="text"
-            className="inline-rename-input"
-            value={draftName}
-            onChange={(e) => setDraftName(e.target.value)}
-            onKeyDown={(e) => handleRenameKeyDown(e, session)}
-            maxLength={32}
-            spellCheck={false}
-            autoFocus
-            disabled={renaming}
-            aria-label={`Ubah nama terminal ${session.name}`}
-          />
-          <button
-            type="button"
-            className="session-action-btn confirm"
-            onClick={() => void commitInlineRename(session)}
-            disabled={renaming}
-            title="Simpan nama (Enter)"
-            aria-label="Simpan nama"
-          >
-            <Check size={13} />
-          </button>
-          <button
-            type="button"
-            className="session-action-btn"
-            onClick={cancelInlineRename}
-            disabled={renaming}
-            title="Batal (Esc)"
-            aria-label="Batal ubah nama"
-          >
-            <X size={13} />
-          </button>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        key={key}
-        role="listitem"
-        className={`session-item ${isActive ? 'is-active' : ''}`}
-      >
-        <button
-          type="button"
-          className="session-select-btn"
-          onClick={() => handleSelectSession(session)}
-          aria-current={isActive ? 'true' : undefined}
-        >
-          <span
-            className={`status-dot status-${status}`}
-            title={STATUS_LABELS[status]}
-            aria-hidden="true"
-          />
-          <span className="session-meta">
-            <span className="session-name">{session.name}</span>
-            <span className="session-sub">
-              {isAi ? (
-                <Bot size={10} aria-hidden="true" />
-              ) : session.mode === 'shell' ? (
-                <SquareTerminal size={10} aria-hidden="true" />
-              ) : null}
-              <span>{session.launcherLabel}</span>
-              {nodeFilter === 'all' && node && (
-                <>
-                  <span>·</span>
-                  <span className="session-node-tag">{node.hostname}</span>
-                </>
-              )}
-            </span>
-          </span>
-        </button>
-
-        <div className="session-row-actions">
-          {editable && (
-            <button
-              type="button"
-              className="session-action-btn"
-              onClick={() => startInlineRename(session)}
-              title={`Edit nama terminal ${session.name}`}
-              aria-label={`Edit nama terminal ${session.name}`}
-            >
-              <Pencil size={12} />
-            </button>
-          )}
-          <button
-            type="button"
-            className="session-kill-btn"
-            onClick={() =>
-              openCloseModal({
-                nodeId: session.nodeId,
-                mode: session.mode,
-                name: session.name,
-              })
-            }
-            title={`Tutup atau hapus ${session.name}`}
-            aria-label={`Tutup atau hapus ${session.name}`}
-          >
-            <Trash2 size={13} />
-          </button>
-        </div>
-      </div>
-    );
   }
 
   return (
@@ -282,8 +97,8 @@ export function Sidebar() {
       )}
 
       <aside
-        className={`sidebar ${sidebarOpen ? 'is-open' : 'is-collapsed'}`}
-        aria-label="Navigasi dan terminal aktif SDA"
+        className={`sidebar side-${sidebarSide} ${sidebarOpen ? 'is-open' : 'is-collapsed'}`}
+        aria-label="Navigasi utama SDA"
       >
         <div className="sidebar-header">
           <button
@@ -292,178 +107,355 @@ export function Sidebar() {
             onClick={() => navigate('landing')}
             title="SDA — Software Development AI (Ke Landing Page)"
           >
-            <div className="brand-mark brand-mark-sm" aria-hidden="true">
-              <Terminal size={16} />
-            </div>
+            <img
+              src="/sda-brand-logo.jpg"
+              alt=""
+              className="brand-logo-img brand-logo-sm"
+              aria-hidden="true"
+            />
             <div className="sidebar-brand-text">
               <div className="sidebar-title-row">
                 <span className="sidebar-title">SDA</span>
-                {user && (
-                  <span className={`role-badge role-${user.role}`}>
-                    {ROLE_LABELS[user.role]}
-                  </span>
-                )}
+                <span className="sidebar-env-tag">Workspace</span>
               </div>
-              <div className="sidebar-user">
-                <User size={11} aria-hidden="true" />
-                <span>{user?.username ?? '-'}</span>
-              </div>
+              <div className="sidebar-sub-brand">Team Dev Control Hub</div>
             </div>
           </button>
 
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => void refreshAllData()}
-            disabled={sessionsLoading}
-            title="Refresh data fleet & terminal"
-            aria-label="Refresh data fleet dan terminal"
-          >
-            <RefreshCw size={15} className={sessionsLoading ? 'spin' : ''} />
-          </button>
+          <div className="sidebar-head-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={swapSidebars}
+              title={`Tukar posisi Sidebar (${sidebarSide === 'left' ? 'Kiri → Kanan' : 'Kanan → Kiri'})`}
+              aria-label="Tukar sisi sidebar kiri atau kanan"
+            >
+              <ArrowLeftRight size={14} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => void refreshAllData()}
+              disabled={sessionsLoading}
+              title="Refresh data fleet & terminal"
+              aria-label="Refresh data fleet dan terminal"
+            >
+              <RefreshCw size={15} className={sessionsLoading ? 'spin' : ''} />
+            </button>
+          </div>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Menu utama SDA">
-          <button
-            type="button"
-            className={`nav-item ${activeView === 'dashboard' ? 'is-active' : ''}`}
-            onClick={() => handleNav('dashboard')}
-          >
-            <LayoutDashboard size={15} aria-hidden="true" />
-            <span>Dashboard Fleet</span>
-          </button>
-
-          {!isViewer && (
+        {user && (
+          <div className="sidebar-identity-wrap">
             <button
               type="button"
-              className={`nav-item ${activeView === 'terminal' ? 'is-active' : ''}`}
-              onClick={() => handleNav('terminal')}
+              className={`sidebar-role-trigger role-${user.role} ${roleCardOpen ? 'is-open' : ''}`}
+              onClick={() => setRoleCardOpen((v) => !v)}
+              aria-expanded={roleCardOpen}
+              title="Klik untuk detail akses role & Server PC"
             >
-              <Terminal size={15} aria-hidden="true" />
-              <span>Terminal (tmux &amp; Bash)</span>
+              <img
+                src={ROLE_LOGO_PATHS[user.role]}
+                alt=""
+                className="sidebar-role-emblem"
+                aria-hidden="true"
+              />
+              <div className="sidebar-role-meta">
+                <span className="sidebar-role-name">{ROLE_LABELS[user.role]}</span>
+                <span className="sidebar-role-user">
+                  @{user.username} · {nodes.filter((n) => n.status === 'online').length}/{nodes.length} PC
+                </span>
+              </div>
+              <ChevronDown
+                size={14}
+                className={`sidebar-role-chevron ${roleCardOpen ? 'is-open' : ''}`}
+                aria-hidden="true"
+              />
             </button>
-          )}
 
-          {isSuperadmin && (
+            {roleCardOpen && (
+              <div className="sidebar-role-popover" role="region" aria-label="Ringkasan hak akses akun">
+                <div className="sidebar-popover-head">
+                  <img
+                    src={ROLE_LOGO_PATHS[user.role]}
+                    alt=""
+                    className="role-logo-sm"
+                    aria-hidden="true"
+                  />
+                  <div className="sidebar-popover-identity">
+                    <strong>{user.displayName}</strong>
+                    <span>
+                      {ROLE_LABELS[user.role]} · @{user.username}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="sidebar-popover-pcs">
+                  {nodes.slice(0, 4).map((n) => (
+                    <button
+                      key={n.id}
+                      type="button"
+                      className={`sidebar-pc-chip ${n.status === 'online' ? 'is-online' : 'is-offline'}`}
+                      onClick={() => {
+                        selectNode(n.id, true);
+                        setRoleCardOpen(false);
+                      }}
+                      title={`${n.code} (${n.hostname}) — Klik ke terminal PC`}
+                    >
+                      <span
+                        className={`status-dot ${n.status === 'online' ? 'status-connected' : 'status-disconnected'}`}
+                        aria-hidden="true"
+                      />
+                      <span>{n.code}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="sidebar-popover-actions">
+                  {isAdminOrHigher ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-xs"
+                      onClick={() => {
+                        handleNav('users');
+                        setRoleCardOpen(false);
+                      }}
+                    >
+                      {t('nav.manageRole')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-xs"
+                      onClick={() => {
+                        handleNav('tasks');
+                        setRoleCardOpen(false);
+                      }}
+                    >
+                      {t('nav.viewMyTasks')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-xs"
+                    onClick={() => void logout()}
+                  >
+                    {t('nav.switchAccount')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <nav className="sidebar-nav sidebar-nav-scroll" aria-label="Menu utama SDA">
+          <div className="nav-group">
+            <div className="nav-group-header">
+              <span>{t('nav.sectionMain')}</span>
+              <span className="nav-priority-tag is-p1">{t('nav.tagCore')}</span>
+            </div>
+
             <button
               type="button"
-              className={`nav-item ${activeView === 'nodes' ? 'is-active' : ''}`}
-              onClick={() => handleNav('nodes')}
+              className={`nav-item is-tier-primary ${activeView === 'dashboard' ? 'is-active' : ''}`}
+              onClick={() => handleNav('dashboard')}
             >
-              <Server size={15} aria-hidden="true" />
-              <span>Manajemen PC</span>
+              <span className="nav-icon-chip" aria-hidden="true">
+                <LayoutDashboard size={15} />
+              </span>
+              <span className="nav-item-label">{t('nav.commandCenter')}</span>
             </button>
-          )}
 
-          {isAdminOrHigher && (
             <button
               type="button"
-              className={`nav-item ${activeView === 'users' ? 'is-active' : ''}`}
-              onClick={() => handleNav('users')}
+              className={`nav-item is-tier-primary ${activeView === 'tasks' ? 'is-active' : ''}`}
+              onClick={() => handleNav('tasks')}
             >
-              <Users size={15} aria-hidden="true" />
-              <span>Users &amp; Akses PC</span>
+              <span className="nav-icon-chip" aria-hidden="true">
+                <ListChecks size={15} />
+              </span>
+              <span className="nav-item-label">{t('nav.taskBoard')}</span>
+              {openTasksCount > 0 && (
+                <span className="nav-count-pill is-accent">{openTasksCount}</span>
+              )}
             </button>
-          )}
 
-          {isAdminOrHigher && (
+            {!isViewer && (
+              <button
+                type="button"
+                className={`nav-item is-tier-primary ${activeView === 'terminal' ? 'is-active' : ''}`}
+                onClick={() => handleNav('terminal')}
+              >
+                <span className="nav-icon-chip" aria-hidden="true">
+                  <Terminal size={15} />
+                </span>
+                <span className="nav-item-label">{t('nav.terminal')}</span>
+                {sessions.length > 0 && (
+                  <span
+                    className={`nav-count-pill ${connectedSessionsCount > 0 ? 'is-live' : ''}`}
+                    title={`${connectedSessionsCount} terhubung dari ${sessions.length} sesi`}
+                  >
+                    {sessions.length}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+
+          <div className="nav-group">
+            <div className="nav-group-header">
+              <span>{t('nav.sectionDelivery')}</span>
+              <span className="nav-priority-tag">{t('nav.tagFlow')}</span>
+            </div>
+
             <button
               type="button"
-              className={`nav-item ${activeView === 'audit' ? 'is-active' : ''}`}
-              onClick={() => handleNav('audit')}
+              className={`nav-item is-tier-secondary ${activeView === 'cicd' ? 'is-active' : ''}`}
+              onClick={() => handleNav('cicd')}
             >
-              <FileText size={15} aria-hidden="true" />
-              <span>Audit Log</span>
+              <span className="nav-icon-chip" aria-hidden="true">
+                <GitBranch size={14} />
+              </span>
+              <span className="nav-item-label">{t('nav.cicd')}</span>
+              {awaitingDeployCount > 0 && (
+                <span className="nav-count-pill is-warn">{awaitingDeployCount}</span>
+              )}
             </button>
+
+            <button
+              type="button"
+              className={`nav-item is-tier-secondary ${activeView === 'github' ? 'is-active' : ''}`}
+              onClick={() => handleNav('github')}
+            >
+              <span className="nav-icon-chip" aria-hidden="true">
+                <GitMerge size={14} />
+              </span>
+              <span className="nav-item-label">{t('nav.github')}</span>
+              {openPrCount > 0 && (
+                <span className="nav-count-pill is-accent">{openPrCount}</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item is-tier-secondary ${activeView === 'chat' ? 'is-active' : ''}`}
+              onClick={() => handleNav('chat')}
+            >
+              <span className="nav-icon-chip" aria-hidden="true">
+                <MessageSquare size={14} />
+              </span>
+              <span className="nav-item-label">{t('nav.chat')}</span>
+              {totalUnreadChat > 0 && (
+                <span className="nav-count-pill is-accent">{totalUnreadChat}</span>
+              )}
+            </button>
+          </div>
+
+          {(isSuperadmin || isAdminOrHigher) && (
+            <div className="nav-group is-system">
+              <div className="nav-group-header">
+                <span>{t('nav.sectionInfra')}</span>
+                <span className="nav-priority-tag">{t('nav.tagSystem')}</span>
+              </div>
+
+              {isSuperadmin && (
+                <button
+                  type="button"
+                  className={`nav-item is-tier-system ${activeView === 'nodes' ? 'is-active' : ''}`}
+                  onClick={() => handleNav('nodes')}
+                >
+                  <span className="nav-icon-chip" aria-hidden="true">
+                    <Server size={13} />
+                  </span>
+                  <span className="nav-item-label">{t('nav.nodes')}</span>
+                </button>
+              )}
+
+              {isAdminOrHigher && (
+                <button
+                  type="button"
+                  className={`nav-item is-tier-system ${activeView === 'users' ? 'is-active' : ''}`}
+                  onClick={() => handleNav('users')}
+                >
+                  <span className="nav-icon-chip" aria-hidden="true">
+                    <Users size={13} />
+                  </span>
+                  <span className="nav-item-label">{t('nav.users')}</span>
+                </button>
+              )}
+
+              {isAdminOrHigher && (
+                <button
+                  type="button"
+                  className={`nav-item is-tier-system ${activeView === 'audit' ? 'is-active' : ''}`}
+                  onClick={() => handleNav('audit')}
+                >
+                  <span className="nav-icon-chip" aria-hidden="true">
+                    <FileText size={13} />
+                  </span>
+                  <span className="nav-item-label">{t('nav.audit')}</span>
+                </button>
+              )}
+            </div>
           )}
         </nav>
 
         {!isViewer ? (
-          <>
-            <div className="sidebar-terminals-header">
-              <div className="sidebar-terminals-title-row">
-                <span className="sidebar-mini-label">
-                  Terminal Aktif ({visibleSessions.length})
+          <div className="sidebar-dock-launcher">
+            <div className="dock-launcher-row">
+              <img src="/cli/tmux.svg" alt="" className="dock-mini-svg" aria-hidden="true" />
+              <div className="dock-launcher-copy">
+                <strong>{t('nav.dockTitle')}</strong>
+                <span>
+                  {tmuxCount} tmux · {bashCount} Bash ·{' '}
+                  {linuxDockSide === 'right' ? t('common.right') : t('common.left')}
                 </span>
-                <button
-                  type="button"
-                  className="sidebar-add-btn"
-                  onClick={() =>
-                    openCreateModal(nodeFilter !== 'all' ? nodeFilter : undefined)
-                  }
-                  title="Buat sesi tmux / Plain Bash baru"
-                  aria-label="Buat sesi terminal baru"
-                >
-                  <Plus size={13} />
-                  <span>Baru</span>
-                </button>
               </div>
-
-              {nodes.length > 1 && (
-                <select
-                  className="sidebar-filter-select"
-                  value={nodeFilter}
-                  onChange={(e) => setNodeFilter(e.target.value)}
-                  aria-label="Filter terminal berdasarkan PC"
-                >
-                  <option value="all">Semua PC ({nodes.length})</option>
-                  {nodes.map((n) => (
-                    <option key={n.id} value={n.id}>
-                      {n.status === 'online' ? '● ' : '○ '}
-                      {n.hostname}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={swapSidebars}
+                title="Swap Left / Right"
+                aria-label="Swap Left / Right"
+              >
+                <ArrowLeftRight size={13} />
+              </button>
             </div>
-
-            <div className="session-list-scroll">
-              <div className="sidebar-section-label">
-                <span>tmux &amp; AI Agents</span>
-                <span className="count-pill">{tmuxSessions.length}</span>
-              </div>
-              <div className="session-group" role="list">
-                {tmuxSessions.length === 0 ? (
-                  <div className="session-empty-inline">Tidak ada sesi tmux aktif.</div>
-                ) : (
-                  tmuxSessions.map(renderSessionItem)
-                )}
-              </div>
-
-              <div className="sidebar-section-label">
-                <span>Plain Shell (Bash)</span>
-                <span className="count-pill">{plainShells.length}</span>
-              </div>
-              <div className="session-group" role="list">
-                {plainShells.length === 0 ? (
-                  <div className="session-empty-inline">Tidak ada tab Plain Bash.</div>
-                ) : (
-                  plainShells.map(renderSessionItem)
-                )}
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="viewer-sidebar-note">
-            Akun <strong>Viewer</strong> hanya dapat memantau metrik PC &amp; status sesi di
-            Dashboard (read-only).
+            <button
+              type="button"
+              className={`btn btn-xs btn-block ${linuxDockOpen ? 'btn-secondary' : 'btn-primary'}`}
+              onClick={toggleLinuxDock}
+            >
+              <Terminal size={12} />
+              <span>
+                {linuxDockOpen
+                  ? t('nav.dockHideSide', {
+                      side: linuxDockSide === 'right' ? t('common.right') : t('common.left'),
+                    })
+                  : t('nav.dockShowSide', {
+                      side: linuxDockSide === 'right' ? t('common.right') : t('common.left'),
+                    })}
+              </span>
+            </button>
           </div>
+        ) : (
+          <div className="viewer-sidebar-note">{t('nav.viewerNote')}</div>
         )}
 
         <div className="sidebar-footer">
           {canInstall && (
             <button
               type="button"
-              className="btn btn-primary btn-sm btn-block"
+              className="btn btn-secondary btn-sm btn-block pwa-install-btn"
               onClick={() => void promptInstall()}
             >
               <Download size={14} />
-              <span>Install PWA App</span>
+              <span>{t('nav.installApp')}</span>
             </button>
           )}
           <div className="mode-indicator">
             <span className="status-dot status-connecting" aria-hidden="true" />
-            <span>Dummy Data Mode</span>
+            <span>{t('common.dummyMode')}</span>
           </div>
           <button
             type="button"
@@ -471,7 +463,7 @@ export function Sidebar() {
             onClick={() => void logout()}
           >
             <LogOut size={15} />
-            <span>Logout</span>
+            <span>{t('nav.logout')}</span>
           </button>
         </div>
       </aside>

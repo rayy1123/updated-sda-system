@@ -7,14 +7,20 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { AuditView } from '../features/audit/AuditView';
+import { ChatView } from '../features/chat/ChatView';
+import { CicdView } from '../features/cicd/CicdView';
 import { DashboardView } from '../features/dashboard/DashboardView';
+import { GitHubMcpView } from '../features/github/GitHubMcpView';
 import { NodesView } from '../features/nodes/NodesView';
+import { TasksView } from '../features/tasks/TasksView';
 import { CloseSessionModal } from '../features/terminal/components/CloseSessionModal';
 import { CreateSessionModal } from '../features/terminal/components/CreateSessionModal';
+import { LinuxDockSidebar } from '../features/terminal/components/LinuxDockSidebar';
 import { Sidebar } from '../features/terminal/components/Sidebar';
 import { TerminalWorkspace } from '../features/terminal/components/TerminalWorkspace';
 import { Topbar } from '../features/terminal/components/Topbar';
 import { UsersView } from '../features/users/UsersView';
+import { isManagerRole } from '../shared/config/constants';
 import { useVisualViewport } from '../shared/hooks/useVisualViewport';
 import { useAppStore } from '../shared/store/useAppStore';
 
@@ -81,13 +87,16 @@ export function PortalLayout() {
       <div className="workspace-main">
         <Topbar onToggleFullscreen={handleToggleFullscreen} />
         {activeView === 'dashboard' && <DashboardView />}
+        {activeView === 'tasks' && <TasksView />}
+        {activeView === 'cicd' && <CicdView />}
+        {activeView === 'github' && <GitHubMcpView />}
+        {activeView === 'chat' && <ChatView />}
         {activeView === 'terminal' && <TerminalWorkspace />}
         {activeView === 'nodes' && user.role === 'superadmin' && <NodesView />}
-        {activeView === 'users' &&
-          (user.role === 'superadmin' || user.role === 'admin') && <UsersView />}
-        {activeView === 'audit' &&
-          (user.role === 'superadmin' || user.role === 'admin') && <AuditView />}
+        {activeView === 'users' && isManagerRole(user.role) && <UsersView />}
+        {activeView === 'audit' && isManagerRole(user.role) && <AuditView />}
       </div>
+      <LinuxDockSidebar />
       <CreateSessionModal />
       <CloseSessionModal />
     </div>

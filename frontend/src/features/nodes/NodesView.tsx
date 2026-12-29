@@ -5,7 +5,7 @@
  * All Rights Reserved
  */
 
-import { useState, type SyntheticEvent } from 'react';
+import { useEffect, useState, type SyntheticEvent } from 'react';
 import {
   Check,
   Copy,
@@ -15,18 +15,28 @@ import {
   Radar,
   RefreshCw,
   Server,
+  Terminal,
   Trash2,
 } from 'lucide-react';
+import { ProjectDirectoryPicker } from '../../shared/components/ProjectDirectoryPicker';
+import { ROLE_LABELS, SESSION_NAME_REGEX } from '../../shared/config/constants';
+import { useI18n } from '../../shared/i18n/languages';
 import { ApiError } from '../../shared/services/mockApi';
 import { useAppStore } from '../../shared/store/useAppStore';
-import type { NodeConnectionType } from '../../shared/types';
+import type { AiCliId, NodeConnectionType } from '../../shared/types';
 
 export function NodesView() {
+  const { t } = useI18n();
   const nodes = useAppStore((s) => s.nodes);
+  const projects = useAppStore((s) => s.projects);
+  const sessions = useAppStore((s) => s.sessions);
+  const teamRoster = useAppStore((s) => s.teamRoster);
   const createNode = useAppStore((s) => s.createNode);
+  const provisionTmuxSlot = useAppStore((s) => s.provisionTmuxSlot);
   const rescanNodeClis = useAppStore((s) => s.rescanNodeClis);
   const toggleNodeStatus = useAppStore((s) => s.toggleNodeStatus);
   const deleteNode = useAppStore((s) => s.deleteNode);
+  const selectSession = useAppStore((s) => s.selectSession);
   const showToast = useAppStore((s) => s.showToast);
 
   const [name, setName] = useState('');
@@ -41,6 +51,58 @@ export function NodesView() {
   const [scanningId, setScanningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Superadmin tmux slot provisioning state (PC-1 -> tmux-1, tmux-2, ...)
+  const onlineNodes = nodes.filter((n) => n.status === 'online');
+  const [tmuxNodeId, setTmuxNodeId] = useState(() => onlineNodes[0]?.id ?? '');
+  const [tmuxName, setTmuxName] = useState('tmux-1');
+  const [tmuxOwner, setTmuxOwner] = useState('rina_fe');
+  const [tmuxLauncher, setTmuxLauncher] = useState<AiCliId>('shell');
+  const [tmuxCwd, setTmuxCwd] = useState('~/projects/sda-web');
+  const [tmuxSubmitting, setTmuxSubmitting] = useState(false);
+  const [tmuxError, setTmuxError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!tmuxNodeId && onlineNodes[0]?.id) {
+      setTmuxNodeId(onlineNodes[0].id);
+    }
+  }, [tmuxNodeId, onlineNodes]);
+
+  useEffect(() => {
+    if (!tmuxNodeId) return;
+    const existing = new Set(
+      sessions
+        .filter((s) => s.nodeId === tmuxNodeId && s.mode === 'tmux')
+        .map((s) => s.name)
+    );
+    let idx = 1;
+    while (existing.has(`tmux-${idx}`)) {
+      idx += 1;
+    }
+    setTmuxName(`tmux-${idx}`);
+  }, [tmuxNodeId, sessions]);
+
+  async function handleProvisionTmux(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setTmuxError(null);
+    const cleanName = tmuxName.trim();
+    if (!tmuxNodeId) {
+      setTmuxError('Pilih PC yang online terlebih dahulu.');
+      return;
+    }
+    if (!SESSION_NAME_REGEX.test(cleanName)) {
+      setTmuxError('Nama slot tmux harus 1–32 karakter (huruf, angka, "-" atau "_").');
+      return;
+    }
+    setTmuxSubmitting(true);
+    try {
+      await provisionTmuxSlot(tmuxNodeId, cleanName, tmuxLauncher, tmuxCwd, tmuxOwner);
+    } catch (err) {
+      setTmuxError(err instanceof ApiError ? err.message : 'Gagal menyiapkan slot tmux.');
+    } finally {
+      setTmuxSubmitting(false);
+    }
+  }
 
   async function handleSubmit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -95,30 +157,154 @@ export function NodesView() {
       <div className="page-container">
         <header className="page-header">
           <div>
-            <h1 className="page-title">Manajemen PC / Nodes (Superadmin)</h1>
-            <p className="page-subtitle">
-              Tambahkan PC target beserta kredensial OS / agent token. Daftar AI CLI dipindai
-              otomatis dari <code>PATH</code> masing-masing PC saat terhubung.
-            </p>
+            <h1 className="page-title">{t('nodes.title')}</h1>
+            <p className="page-subtitle">{t('nodes.subtitle')}</p>
           </div>
         </header>
+
+        <section className="panel-card is-featured">
+          <h2 className="panel-title">
+            <Terminal size={16} aria-hidden="true" />
+            <span>{t('nodes.slotTitle')}</span>
+          </h2>
+
+          <form className="admin-form" onSubmit={handleProvisionTmux} noValidate>
+            <div className="form-grid-4">
+              <div className="field">
+                <label htmlFor="prov-node" className="field-label">
+                  {t('nodes.targetPc')}
+                </label>
+                <select
+                  id="prov-node"
+                  className="text-input"
+                  value={tmuxNodeId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setTmuxNodeId(nextId);
+                    setTmuxLauncher('shell');
+                    const firstProj = projects.find((p) => p.nodeId === nextId);
+                    if (firstProj) {
+                      setTmuxCwd(firstProj.path);
+                    }
+                  }}
+                >
+                  {onlineNodes.length === 0 ? (
+                    <option value="">Tidak ada PC Online</option>
+                  ) : (
+                    onlineNodes.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.code} · {n.hostname}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="prov-tmux-name" className="field-label">
+                  {t('nodes.slotName')}
+                </label>
+                <input
+                  id="prov-tmux-name"
+                  className="text-input mono-input"
+                  placeholder="mis. tmux-1"
+                  value={tmuxName}
+                  onChange={(e) => setTmuxName(e.target.value)}
+                  maxLength={32}
+                  spellCheck={false}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="prov-owner" className="field-label">
+                  {t('nodes.owner')}
+                </label>
+                <select
+                  id="prov-owner"
+                  className="text-input"
+                  value={tmuxOwner}
+                  onChange={(e) => setTmuxOwner(e.target.value)}
+                >
+                  {teamRoster
+                    .filter((u) => u.role !== 'viewer')
+                    .map((u) => (
+                      <option key={u.id} value={u.username}>
+                        {u.username} ({ROLE_LABELS[u.role]})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="prov-launcher" className="field-label">
+                  {t('nodes.cliShell')}
+                </label>
+                <select
+                  id="prov-launcher"
+                  className="text-input"
+                  value={tmuxLauncher}
+                  onChange={(e) => setTmuxLauncher(e.target.value as AiCliId)}
+                >
+                  <option value="shell">{t('nodes.emptyTmuxOption')}</option>
+                  {(nodes.find((n) => n.id === tmuxNodeId)?.installedClis ?? []).map((cli) => (
+                    <option key={cli.id} value={cli.id}>
+                      {cli.name} ({cli.version})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-grid-2">
+              <div className="field">
+                <label htmlFor="prov-cwd" className="field-label">
+                  {t('nodes.workDir')}
+                </label>
+                <ProjectDirectoryPicker
+                  inputId="prov-cwd"
+                  nodeId={tmuxNodeId}
+                  value={tmuxCwd}
+                  onChange={setTmuxCwd}
+                  allowCreate={true}
+                  disabled={onlineNodes.length === 0}
+                />
+              </div>
+              <div className="field" style={{ justifyContent: 'flex-end' }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={tmuxSubmitting || onlineNodes.length === 0}
+                >
+                  <Terminal size={15} />
+                  <span>{tmuxSubmitting ? t('common.saving') : t('nodes.provisionBtn')}</span>
+                </button>
+              </div>
+            </div>
+
+            {tmuxError && (
+              <div className="form-error" role="alert">
+                {tmuxError}
+              </div>
+            )}
+          </form>
+        </section>
 
         <section className="panel-card">
           <h2 className="panel-title">
             <Plus size={16} aria-hidden="true" />
-            <span>Daftarkan PC Baru</span>
+            <span>{t('nodes.registerTitle')}</span>
           </h2>
 
           <form className="admin-form" onSubmit={handleSubmit} noValidate>
             <div className="form-grid-3">
               <div className="field">
                 <label htmlFor="node-name" className="field-label">
-                  Nama PC
+                  {t('nodes.pcName')}
                 </label>
                 <input
                   id="node-name"
                   className="text-input"
-                  placeholder="mis. Server Dev Jakarta"
+                  placeholder="Server Dev Jakarta"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -127,12 +313,12 @@ export function NodesView() {
 
               <div className="field">
                 <label htmlFor="node-hostname" className="field-label">
-                  Hostname Linux
+                  {t('nodes.linuxHost')}
                 </label>
                 <input
                   id="node-hostname"
                   className="text-input"
-                  placeholder="mis. dev-jkt-01"
+                  placeholder="dev-jkt-01"
                   value={hostname}
                   onChange={(e) => setHostname(e.target.value)}
                   required
@@ -141,12 +327,12 @@ export function NodesView() {
 
               <div className="field">
                 <label htmlFor="node-ip" className="field-label">
-                  IP Address / Domain
+                  {t('nodes.ipDomain')}
                 </label>
                 <input
                   id="node-ip"
                   className="text-input"
-                  placeholder="mis. 192.168.1.50"
+                  placeholder="192.168.1.50"
                   value={ipAddress}
                   onChange={(e) => setIpAddress(e.target.value)}
                   required
@@ -155,7 +341,7 @@ export function NodesView() {
 
               <div className="field">
                 <label htmlFor="node-os" className="field-label">
-                  OS / Spesifikasi Singkat
+                  {t('nodes.osSpec')}
                 </label>
                 <input
                   id="node-os"
@@ -167,7 +353,7 @@ export function NodesView() {
 
               <div className="field">
                 <label htmlFor="node-region" className="field-label">
-                  Lokasi / Label Jaringan
+                  {t('nodes.regionLabel')}
                 </label>
                 <input
                   id="node-region"
@@ -179,7 +365,7 @@ export function NodesView() {
 
               <div className="field">
                 <label htmlFor="node-linux-user" className="field-label">
-                  Target Linux User (Non-Root)
+                  {t('nodes.linuxUser')}
                 </label>
                 <input
                   id="node-linux-user"
@@ -195,7 +381,7 @@ export function NodesView() {
             <div className="form-grid-2">
               <div className="field">
                 <label htmlFor="node-conn-type" className="field-label">
-                  Metode Koneksi PC
+                  {t('nodes.connMethod')}
                 </label>
                 <select
                   id="node-conn-type"
@@ -203,37 +389,31 @@ export function NodesView() {
                   value={connectionType}
                   onChange={(e) => setConnectionType(e.target.value as NodeConnectionType)}
                 >
-                  <option value="agent">
-                    SDA Agent Daemon (Outbound TLS + Token — Direkomendasikan)
-                  </option>
-                  <option value="ssh">
-                    SSH Target (Username + Password Linux Terenkripsi)
-                  </option>
+                  <option value="agent">{t('nodes.connAgent')}</option>
+                  <option value="ssh">{t('nodes.connSsh')}</option>
                 </select>
               </div>
 
               {connectionType === 'ssh' ? (
                 <div className="field">
                   <label htmlFor="node-ssh-pass" className="field-label">
-                    Password SSH / Linux User (Terenkripsi di Backend)
+                    SSH Password
                   </label>
                   <input
                     id="node-ssh-pass"
                     type="password"
                     className="text-input"
-                    placeholder="Password tidak pernah ditampilkan lagi ke UI"
+                    placeholder="••••••"
                     value={sshPassword}
                     onChange={(e) => setSshPassword(e.target.value)}
                   />
                 </div>
               ) : (
                 <div className="field">
-                  <span className="field-label">Enrollment Token</span>
+                  <span className="field-label">{t('nodes.enrollToken')}</span>
                   <div className="info-inline-box">
                     <KeyRound size={14} aria-hidden="true" />
-                    <span>
-                      Token pendaftaran sekali pakai akan otomatis dibuat setelah disimpan.
-                    </span>
+                    <span>{t('nodes.enrollHint')}</span>
                   </div>
                 </div>
               )}
@@ -241,12 +421,7 @@ export function NodesView() {
 
             <div className="info-inline-box">
               <Radar size={15} aria-hidden="true" />
-              <span>
-                <strong>Auto-Detect AI CLI:</strong> Saat PC terhubung, agent otomatis memindai{' '}
-                <code>PATH</code> untuk mendeteksi binary seperti <code>claude</code>,{' '}
-                <code>gemini</code>, <code>codex</code>, <code>opencode</code>, <code>aider</code>,
-                dan <code>ollama</code> tanpa perlu dipilih manual.
-              </span>
+              <span>{t('nodes.autoDetectNote')}</span>
             </div>
 
             {error && (
@@ -258,34 +433,50 @@ export function NodesView() {
             <div className="form-actions">
               <button type="submit" className="btn btn-primary" disabled={submitting}>
                 <Server size={15} />
-                <span>{submitting ? 'Mendaftarkan & Memindai...' : 'Daftarkan PC'}</span>
+                <span>{submitting ? t('common.saving') : t('nodes.registerBtn')}</span>
               </button>
             </div>
           </form>
         </section>
 
         <section className="panel-card">
-          <h2 className="panel-title">Daftar PC Terdaftar ({nodes.length})</h2>
+          <h2 className="panel-title">{t('nodes.listTitle', { count: nodes.length })}</h2>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>PC &amp; Host</th>
-                  <th>Koneksi &amp; OS User</th>
-                  <th>AI CLI Terdeteksi (Auto-Scan)</th>
-                  <th>Status</th>
-                  <th>Aksi</th>
+                  <th>{t('nodes.colHost')}</th>
+                  <th>{t('nodes.colConn')}</th>
+                  <th>{t('nodes.colTmux')}</th>
+                  <th>{t('nodes.colClis')}</th>
+                  <th>{t('audit.colStatus')}</th>
+                  <th>{t('audit.colAction')}</th>
                 </tr>
               </thead>
               <tbody>
                 {nodes.map((node) => {
                   const isScanning = scanningId === node.id;
+                  const nodeTmux = sessions.filter(
+                    (s) => s.nodeId === node.id && s.mode === 'tmux'
+                  );
+                  const nodeProjects = projects.filter((p) => p.nodeId === node.id);
                   return (
                     <tr key={node.id}>
                       <td>
-                        <div className="table-primary">{node.name}</div>
+                        <div className="table-primary">
+                          <span className="pc-code-tag">{node.code}</span> {node.name}
+                        </div>
                         <div className="table-secondary">
                           <code>{node.hostname}</code> · {node.ipAddress} · {node.os}
+                        </div>
+                        <div className="node-projects-summary">
+                          <span>{t('nodes.sharedProjects', { count: nodeProjects.length })}</span>
+                          {nodeProjects.slice(0, 3).map((p) => (
+                            <code key={p.id}>{p.name}</code>
+                          ))}
+                          {nodeProjects.length > 3 && (
+                            <span className="muted-text">+{nodeProjects.length - 3}</span>
+                          )}
                         </div>
                       </td>
                       <td>
@@ -299,10 +490,36 @@ export function NodesView() {
                               onClick={() => copyJoinCommand(node.id, node.enrollmentToken!)}
                             >
                               {copiedId === node.id ? <Check size={12} /> : <Copy size={12} />}
-                              <span>Salin perintah join agent</span>
+                              <span>{t('nodes.copyJoin')}</span>
                             </button>
                           </div>
                         )}
+                      </td>
+                      <td>
+                        <div className="inline-tag-list">
+                          {nodeTmux.length === 0 ? (
+                            <span className="muted-text">0/{node.maxTmuxSlots} slot</span>
+                          ) : (
+                            nodeTmux.map((s) => (
+                              <button
+                                key={s.name}
+                                type="button"
+                                className="mini-tag mini-tag-btn"
+                                disabled={node.status !== 'online'}
+                                onClick={() =>
+                                  selectSession({
+                                    nodeId: node.id,
+                                    mode: 'tmux',
+                                    name: s.name,
+                                  })
+                                }
+                                title={`Buka ${s.name} (${s.ownerUsername})`}
+                              >
+                                {s.name} · {s.ownerUsername}
+                              </button>
+                            ))
+                          )}
+                        </div>
                       </td>
                       <td>
                         <div className="inline-tag-list">
@@ -325,7 +542,7 @@ export function NodesView() {
                         <span
                           className={`status-badge ${node.status === 'online' ? 'status-connected' : 'status-disconnected'}`}
                         >
-                          {node.status === 'online' ? 'Online' : 'Offline'}
+                          {node.status === 'online' ? t('common.online') : t('common.offline')}
                         </span>
                       </td>
                       <td>
@@ -338,7 +555,7 @@ export function NodesView() {
                             title="Pindai ulang PATH PC ini untuk mendeteksi AI CLI terpasang"
                           >
                             <RefreshCw size={13} className={isScanning ? 'spin' : ''} />
-                            <span>{isScanning ? 'Scanning...' : 'Scan CLI'}</span>
+                            <span>{isScanning ? '...' : t('nodes.scanCli')}</span>
                           </button>
                           <button
                             type="button"
@@ -347,7 +564,9 @@ export function NodesView() {
                             title="Simulasikan PC Online / Offline"
                           >
                             <Power size={13} />
-                            <span>{node.status === 'online' ? 'Offline' : 'Online'}</span>
+                            <span>
+                              {node.status === 'online' ? t('common.offline') : t('common.online')}
+                            </span>
                           </button>
                           <button
                             type="button"

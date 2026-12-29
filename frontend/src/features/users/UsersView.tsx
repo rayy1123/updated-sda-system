@@ -7,12 +7,14 @@
 
 import { useState, type SyntheticEvent } from 'react';
 import { Shield, UserPlus, Users } from 'lucide-react';
-import { ROLE_LABELS } from '../../shared/config/constants';
+import { ROLE_LABELS, ROLE_LOGO_PATHS } from '../../shared/config/constants';
+import { useI18n } from '../../shared/i18n/languages';
 import { ApiError } from '../../shared/services/mockApi';
 import { useAppStore } from '../../shared/store/useAppStore';
 import type { UserRole } from '../../shared/types';
 
 export function UsersView() {
+  const { t } = useI18n();
   const currentUser = useAppStore((s) => s.user);
   const users = useAppStore((s) => s.users);
   const nodes = useAppStore((s) => s.nodes);
@@ -21,13 +23,22 @@ export function UsersView() {
 
   const isSuperadmin = currentUser?.role === 'superadmin';
   const availableRoles: UserRole[] = isSuperadmin
-    ? ['developer', 'admin', 'viewer', 'superadmin']
-    : ['developer', 'viewer'];
+    ? [
+        'frontend',
+        'backend',
+        'qa',
+        'project_manager',
+        'developer',
+        'admin',
+        'viewer',
+        'superadmin',
+      ]
+    : ['frontend', 'backend', 'qa', 'developer', 'viewer'];
 
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>('developer');
+  const [role, setRole] = useState<UserRole>('frontend');
   const [assignedNodeIds, setAssignedNodeIds] = useState<string[]>(() =>
     nodes.slice(0, 1).map((n) => n.id)
   );
@@ -74,30 +85,27 @@ export function UsersView() {
       <div className="page-container">
         <header className="page-header">
           <div>
-            <h1 className="page-title">Users &amp; Assignment Akses PC</h1>
-            <p className="page-subtitle">
-              Buat akun SDA (username &amp; password), atur role, dan tentukan PC mana saja yang
-              boleh dipakai oleh user tersebut. User baru bisa langsung dicoba login di mode dummy.
-            </p>
+            <h1 className="page-title">{t('users.title')}</h1>
+            <p className="page-subtitle">{t('users.subtitle')}</p>
           </div>
         </header>
 
         <section className="panel-card">
           <h2 className="panel-title">
             <UserPlus size={16} aria-hidden="true" />
-            <span>Tambah User Baru</span>
+            <span>{t('users.addTitle')}</span>
           </h2>
 
           <form className="admin-form" onSubmit={handleCreateUser} noValidate>
             <div className="form-grid-4">
               <div className="field">
                 <label htmlFor="new-user-username" className="field-label">
-                  Username
+                  {t('users.usernameLabel')}
                 </label>
                 <input
                   id="new-user-username"
                   className="text-input"
-                  placeholder="mis. andi_dev"
+                  placeholder="andi_dev"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   required
@@ -106,12 +114,12 @@ export function UsersView() {
 
               <div className="field">
                 <label htmlFor="new-user-display" className="field-label">
-                  Nama Tampilan
+                  {t('users.displayNameLabel')}
                 </label>
                 <input
                   id="new-user-display"
                   className="text-input"
-                  placeholder="mis. Andi Wijaya"
+                  placeholder="Andi Wijaya"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                 />
@@ -119,13 +127,13 @@ export function UsersView() {
 
               <div className="field">
                 <label htmlFor="new-user-pass" className="field-label">
-                  Password SDA
+                  {t('users.passwordLabel')}
                 </label>
                 <input
                   id="new-user-pass"
                   type="password"
                   className="text-input"
-                  placeholder="Minimal 4 karakter"
+                  placeholder="••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -134,7 +142,7 @@ export function UsersView() {
 
               <div className="field">
                 <label htmlFor="new-user-role" className="field-label">
-                  Role
+                  {t('users.colRole')}
                 </label>
                 <select
                   id="new-user-role"
@@ -153,7 +161,7 @@ export function UsersView() {
 
             {role !== 'superadmin' && (
               <div className="field">
-                <span className="field-label">Assign PC yang Diizinkan</span>
+                <span className="field-label">{t('users.assignPcsLabel')}</span>
                 <div className="checkbox-chip-grid">
                   {nodes.map((node) => {
                     const checked = assignedNodeIds.includes(node.id);
@@ -184,7 +192,7 @@ export function UsersView() {
             <div className="form-actions">
               <button type="submit" className="btn btn-primary" disabled={submitting}>
                 <Users size={15} />
-                <span>{submitting ? 'Membuat User...' : 'Buat Akun User'}</span>
+                <span>{submitting ? t('common.saving') : t('users.createBtn')}</span>
               </button>
             </div>
           </form>
@@ -193,17 +201,17 @@ export function UsersView() {
         <section className="panel-card">
           <h2 className="panel-title">
             <Shield size={16} aria-hidden="true" />
-            <span>Daftar User &amp; Matriks PC ({users.length})</span>
+            <span>{t('users.matrixTitle', { count: users.length })}</span>
           </h2>
 
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>User</th>
-                  <th>Role</th>
-                  <th>PC yang Di-assign</th>
-                  <th>Status</th>
+                  <th>{t('users.colUser')}</th>
+                  <th>{t('users.colRole')}</th>
+                  <th>{t('users.colAssignedPc')}</th>
+                  <th>{t('audit.colStatus')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -214,11 +222,22 @@ export function UsersView() {
                   return (
                     <tr key={u.id}>
                       <td>
-                        <div className="table-primary">
-                          {u.displayName} {isSelf && <span className="mini-tag">Anda</span>}
-                        </div>
-                        <div className="table-secondary">
-                          <code>{u.username}</code>
+                        <div className="user-cell-flex">
+                          <img
+                            src={ROLE_LOGO_PATHS[u.role]}
+                            alt=""
+                            className="role-logo-sm"
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <div className="table-primary">
+                              {u.displayName}{' '}
+                              {isSelf && <span className="mini-tag">{t('users.selfTag')}</span>}
+                            </div>
+                            <div className="table-secondary">
+                              <code>{u.username}</code>
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td>
@@ -247,7 +266,7 @@ export function UsersView() {
                       </td>
                       <td>
                         {u.role === 'superadmin' ? (
-                          <span className="muted-text">Semua PC (Akses Global)</span>
+                          <span className="muted-text">{t('users.globalAccess')}</span>
                         ) : (
                           <div className="checkbox-chip-grid compact">
                             {nodes.map((node) => {
@@ -268,7 +287,7 @@ export function UsersView() {
                                       )
                                     }
                                   />
-                                  <span>{node.hostname}</span>
+                                  <span>{node.code} · {node.hostname}</span>
                                 </label>
                               );
                             })}
@@ -284,7 +303,7 @@ export function UsersView() {
                             void updateUserAssignment(u.id, { active: !u.active })
                           }
                         >
-                          {u.active ? 'Aktif' : 'Nonaktif'}
+                          {u.active ? t('common.active') : t('common.inactive')}
                         </button>
                       </td>
                     </tr>

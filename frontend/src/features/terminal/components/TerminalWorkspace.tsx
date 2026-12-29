@@ -20,21 +20,23 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
-import { makeSessionKey } from '../../../shared/config/constants';
+import { CLI_LOGO_PATHS, makeSessionKey } from '../../../shared/config/constants';
+import { useI18n, type TranslationKey } from '../../../shared/i18n/languages';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import type { ConnectionStatus, SessionInfo } from '../../../shared/types';
 import { terminalManager } from '../engine/terminalManager';
 import { MobileKeybar } from './MobileKeybar';
 import { SearchBar } from './SearchBar';
 
-const STATUS_LABEL: Record<ConnectionStatus, string> = {
-  connected: 'Terhubung',
-  connecting: 'Menyambung',
-  disconnected: 'Terputus',
-  idle: 'Standby',
+const STATUS_KEYS: Record<ConnectionStatus, TranslationKey> = {
+  connected: 'status.connected',
+  connecting: 'status.connecting',
+  disconnected: 'status.disconnected',
+  idle: 'term.standby',
 };
 
 export function TerminalWorkspace() {
+  const { t } = useI18n();
   const nodes = useAppStore((s) => s.nodes);
   const selectedNodeId = useAppStore((s) => s.selectedNodeId);
   const activeSession = useAppStore((s) => s.activeSession);
@@ -117,16 +119,30 @@ export function TerminalWorkspace() {
 
         <div className="term-card-top">
           <div className="term-card-title-wrap">
-            <span className={`mode-pill mode-${session.mode}`}>
-              {session.mode === 'tmux' ? 'tmux' : 'bash'}
-            </span>
-            <h4 className="term-card-name">{session.name}</h4>
+            <img
+              src={
+                isAi
+                  ? CLI_LOGO_PATHS[session.launcher]
+                  : session.mode === 'tmux'
+                    ? '/cli/tmux.svg'
+                    : '/cli/bash.svg'
+              }
+              alt=""
+              className="term-emblem-icon"
+              aria-hidden="true"
+            />
+            <div className="term-card-heading-stack">
+              <h4 className="term-card-name">{session.name}</h4>
+              <span className={`mode-subtag mode-${session.mode}`}>
+                {session.mode === 'tmux' ? 'tmux session' : 'plain bash'}
+              </span>
+            </div>
           </div>
 
           <div className="term-card-top-right">
             <span className={`status-badge status-${status}`}>
               <span className={`status-dot status-${status}`} aria-hidden="true" />
-              {STATUS_LABEL[status]}
+              {t(STATUS_KEYS[status])}
             </span>
             <button
               type="button"
@@ -200,7 +216,7 @@ export function TerminalWorkspace() {
             }
           >
             <Terminal size={13} />
-            <span>{isOnline ? 'Buka Terminal' : 'PC Offline'}</span>
+            <span>{isOnline ? t('term.openTerminal') : t('term.pcOffline')}</span>
             {isOnline && <ArrowUpRight size={13} />}
           </button>
         </div>
@@ -220,8 +236,8 @@ export function TerminalWorkspace() {
                 <th>PC / Host</th>
                 <th>Directory</th>
                 <th>Owner</th>
-                <th>Status</th>
-                <th>Aksi</th>
+                <th>{t('audit.colStatus')}</th>
+                <th>{t('audit.colAction')}</th>
               </tr>
             </thead>
             <tbody>
@@ -254,7 +270,7 @@ export function TerminalWorkspace() {
                     <td>
                       <span className={`status-badge status-${status}`}>
                         <span className={`status-dot status-${status}`} aria-hidden="true" />
-                        {STATUS_LABEL[status]}
+                        {t(STATUS_KEYS[status])}
                       </span>
                     </td>
                     <td>
@@ -271,7 +287,7 @@ export function TerminalWorkspace() {
                             })
                           }
                         >
-                          Buka
+                          {t('term.openTerminal')}
                         </button>
                         <button
                           type="button"
@@ -317,12 +333,13 @@ export function TerminalWorkspace() {
             {/* Hub Header */}
             <header className="term-hub-header">
               <div>
-                <h1 className="term-hub-title">Terminal &amp; AI Sessions Hub</h1>
+                <h1 className="term-hub-title">{t('term.hubTitle')}</h1>
                 <p className="term-hub-subtitle">
-                  Menampilkan <strong>{filteredSessions.length}</strong> terminal berjalan (
-                  <strong>{tmuxList.length}</strong> tmux &amp; AI Agents ·{' '}
-                  <strong>{plainBashList.length}</strong> Plain Bash). Klik salah satu kartu untuk
-                  langsung masuk ke terminal.
+                  {t('term.hubSubtitle', {
+                    total: filteredSessions.length,
+                    tmux: tmuxList.length,
+                    bash: plainBashList.length,
+                  })}
                 </p>
               </div>
 
@@ -356,7 +373,7 @@ export function TerminalWorkspace() {
                   }
                 >
                   <Plus size={14} />
-                  <span>Sesi Baru</span>
+                  <span>{t('topbar.newSession')}</span>
                 </button>
               </div>
             </header>
@@ -367,7 +384,7 @@ export function TerminalWorkspace() {
                 <Search size={14} aria-hidden="true" />
                 <input
                   type="text"
-                  placeholder="Cari nama terminal, PC, AI CLI, folder, atau owner..."
+                  placeholder={t('term.searchPlaceholder')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -379,11 +396,11 @@ export function TerminalWorkspace() {
                 onChange={(e) => setNodeFilter(e.target.value)}
                 aria-label="Filter PC pada Terminal Hub"
               >
-                <option value="all">Semua PC ({nodes.length})</option>
+                <option value="all">{t('dock.allPcs', { count: nodes.length })}</option>
                 {nodes.map((n) => (
                   <option key={n.id} value={n.id}>
                     {n.status === 'online' ? '● ' : '○ '}
-                    {n.name} ({n.hostname})
+                    {n.code} · {n.name} ({n.hostname})
                   </option>
                 ))}
               </select>
@@ -393,16 +410,22 @@ export function TerminalWorkspace() {
             {activeFilterNode && activeFilterNode.status === 'online' && (
               <section className="quick-launch-strip">
                 <span className="quick-launch-label">
-                  Quick Launch di <strong>{activeFilterNode.hostname}</strong>:
+                  {t('term.quickLaunchOn', { host: activeFilterNode.hostname })}
                 </span>
                 <div className="quick-launch-chips">
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="cli-chip cli-tone-bash"
                     onClick={() => void openNodeTerminal(activeFilterNode.id, 'shell')}
                   >
-                    <SquareTerminal size={13} />
-                    <span>+ Plain Bash</span>
+                    <img
+                      src="/cli/bash.svg"
+                      alt=""
+                      className="cli-logo-sm"
+                      aria-hidden="true"
+                    />
+                    <span>Plain Bash</span>
+                    <span className="cli-ver">Shell</span>
                   </button>
                   {activeFilterNode.installedClis.map((cli) => (
                     <button
@@ -413,8 +436,13 @@ export function TerminalWorkspace() {
                         void openNodeTerminal(activeFilterNode.id, 'tmux', cli.id)
                       }
                     >
-                      <Bot size={12} aria-hidden="true" />
-                      <span>Launch {cli.name}</span>
+                      <img
+                        src={CLI_LOGO_PATHS[cli.id]}
+                        alt=""
+                        className="cli-logo-sm"
+                        aria-hidden="true"
+                      />
+                      <span>{cli.name}</span>
                       <span className="cli-ver">{cli.version}</span>
                     </button>
                   ))}
@@ -426,25 +454,34 @@ export function TerminalWorkspace() {
             <section className="term-hub-section" aria-labelledby="hub-tmux-heading">
               <div className="term-section-header">
                 <div className="term-section-title-group">
-                  <span className="term-section-icon tone-tmux" aria-hidden="true">
-                    <Terminal size={15} />
-                  </span>
+                  <img
+                    src="/cli/tmux.svg"
+                    alt=""
+                    className="term-section-emblem"
+                    aria-hidden="true"
+                  />
                   <div>
                     <h2 id="hub-tmux-heading">
-                      tmux &amp; AI Agents <span className="count-pill">{tmuxList.length}</span>
+                      {t('dock.tmuxAgents')} <span className="count-pill">{tmuxList.length}</span>
                     </h2>
-                    <p>
-                      Persisten di level OS — tetap berjalan walau tab ditutup, logout, atau agent
-                      restart.
-                    </p>
+                    <p>{t('term.tmuxDesc')}</p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() =>
+                    openCreateModal(nodeFilter !== 'all' ? nodeFilter : undefined)
+                  }
+                >
+                  <Plus size={12} />
+                  <span>{t('term.createTmux')}</span>
+                </button>
               </div>
 
               {tmuxList.length === 0 ? (
                 <div className="term-section-empty">
-                  Tidak ada sesi <code>tmux</code> yang cocok. Klik <strong>+ Sesi Baru</strong>{' '}
-                  untuk membuat sesi tmux atau AI Agent.
+                  {t('term.emptyTmuxHub')}
                 </div>
               ) : viewMode === 'grid' ? (
                 <div className="term-card-grid">{tmuxList.map(renderSessionCard)}</div>
@@ -457,25 +494,35 @@ export function TerminalWorkspace() {
             <section className="term-hub-section" aria-labelledby="hub-bash-heading">
               <div className="term-section-header">
                 <div className="term-section-title-group">
-                  <span className="term-section-icon tone-bash" aria-hidden="true">
-                    <SquareTerminal size={15} />
-                  </span>
+                  <img
+                    src="/cli/bash.svg"
+                    alt=""
+                    className="term-section-emblem"
+                    aria-hidden="true"
+                  />
                   <div>
                     <h2 id="hub-bash-heading">
-                      Plain Shell (Bash){' '}
+                      {t('dock.plainShell')}{' '}
                       <span className="count-pill">{plainBashList.length}</span>
                     </h2>
-                    <p>
-                      Shell Bash/Zsh biasa tanpa tmux — tetap hidup saat refresh/logout hingga Anda
-                      ketik <code>exit</code> atau menutupnya.
-                    </p>
+                    <p>{t('term.bashDesc')}</p>
                   </div>
                 </div>
+                {activeFilterNode && activeFilterNode.status === 'online' && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-xs"
+                    onClick={() => void openNodeTerminal(activeFilterNode.id, 'shell')}
+                  >
+                    <Plus size={12} />
+                    <span>{t('term.openBash')}</span>
+                  </button>
+                )}
               </div>
 
               {plainBashList.length === 0 ? (
                 <div className="term-section-empty">
-                  Tidak ada tab <code>Plain Bash</code> yang berjalan saat ini.
+                  {t('term.emptyBashHub')}
                 </div>
               ) : viewMode === 'grid' ? (
                 <div className="term-card-grid">

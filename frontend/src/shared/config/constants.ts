@@ -6,8 +6,13 @@
  */
 
 import type {
+  AiCliId,
+  ChatProgressCategory,
   InstalledAiCli,
   InstalledAiCliId,
+  PipelineStageStatus,
+  TaskPriority,
+  TaskStatus,
   TerminalMode,
   TerminalThemeId,
   TerminalThemePreset,
@@ -213,10 +218,82 @@ export const AI_CLI_CATALOG_LIST: InstalledAiCli[] = Object.values(AI_CLI_CATALO
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   superadmin: 'Superadmin',
-  admin: 'Admin',
+  project_manager: 'Project Manager',
+  admin: 'Ops Admin',
+  frontend: 'Frontend',
+  backend: 'Backend',
+  qa: 'QA Engineer',
   developer: 'Developer',
   viewer: 'Viewer',
 };
+
+export const ROLE_LOGO_PATHS: Record<UserRole, string> = {
+  superadmin: '/roles/role-superadmin.svg',
+  project_manager: '/roles/role-project_manager.svg',
+  admin: '/roles/role-admin.svg',
+  frontend: '/roles/role-frontend.svg',
+  backend: '/roles/role-backend.svg',
+  qa: '/roles/role-qa.svg',
+  developer: '/roles/role-developer.svg',
+  viewer: '/roles/role-viewer.svg',
+};
+
+export const CLI_LOGO_PATHS: Record<AiCliId, string> = {
+  claude: '/cli/claude.svg',
+  gemini: '/cli/gemini.svg',
+  codex: '/cli/codex.svg',
+  opencode: '/cli/opencode.svg',
+  aider: '/cli/aider.png',
+  ollama: '/cli/ollama.svg',
+  shell: '/cli/bash.svg',
+};
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: 'Todo',
+  in_progress: 'In Progress',
+  in_review: 'In Review (QA)',
+  done: 'Done',
+};
+
+export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
+  urgent: 'Urgent',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+};
+
+export const PIPELINE_STAGE_STATUS_LABELS: Record<PipelineStageStatus, string> = {
+  pending: 'Menunggu',
+  running: 'Berjalan',
+  passed: 'Lolos',
+  failed: 'Gagal',
+  waiting_approval: 'Butuh Approval',
+};
+
+export const CHAT_CATEGORY_LABELS: Record<ChatProgressCategory, string> = {
+  task: 'Task Progress',
+  cicd: 'CI/CD & Deploy',
+  qa: 'QA & Staging',
+  infra: 'Server PC & tmux',
+  github: 'GitHub & MCP',
+};
+
+export function isManagerRole(role?: UserRole): boolean {
+  return role === 'superadmin' || role === 'project_manager' || role === 'admin';
+}
+
+export function isEngineerRole(role?: UserRole): boolean {
+  return (
+    role === 'frontend' ||
+    role === 'backend' ||
+    role === 'qa' ||
+    role === 'developer'
+  );
+}
+
+export function canAccessTerminal(role?: UserRole): boolean {
+  return Boolean(role && role !== 'viewer');
+}
 
 export const USERNAME_REGEX = /^[a-z_][a-z0-9_-]{0,31}$/;
 export const SESSION_NAME_REGEX = /^[a-zA-Z0-9_-]{1,32}$/;

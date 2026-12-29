@@ -7,6 +7,7 @@
 
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import {
+  ArrowLeftRight,
   Bot,
   Check,
   Keyboard,
@@ -19,25 +20,38 @@ import {
   RotateCw,
   Search,
   Server,
+  Terminal,
   Unplug,
   X,
 } from 'lucide-react';
-import { makeSessionKey, TERMINAL_THEME_LIST } from '../../../shared/config/constants';
+import {
+  canAccessTerminal,
+  isEngineerRole,
+  isManagerRole,
+  makeSessionKey,
+  TERMINAL_THEME_LIST,
+} from '../../../shared/config/constants';
+import { LanguageSwitcher } from '../../../shared/components/LanguageSwitcher';
+import { useI18n } from '../../../shared/i18n/languages';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import type { ConnectionStatus, TerminalThemeId } from '../../../shared/types';
 
-const STATUS_TEXT: Record<ConnectionStatus, string> = {
-  connected: 'Terhubung',
-  connecting: 'Menyambung...',
-  disconnected: 'Terputus',
-  idle: 'Idle',
+const VIEW_TITLE_KEYS: Record<string, Parameters<ReturnType<typeof useI18n>['t']>[0]> = {
+  dashboard: 'view.dashboard',
+  tasks: 'view.tasks',
+  cicd: 'view.cicd',
+  github: 'view.github',
+  chat: 'view.chat',
+  nodes: 'view.nodes',
+  users: 'view.users',
+  audit: 'view.audit',
 };
 
-const VIEW_TITLES: Record<string, string> = {
-  dashboard: 'Dashboard Fleet',
-  nodes: 'Manajemen PC / Nodes',
-  users: 'Users & Assignment PC',
-  audit: 'Audit Log',
+const STATUS_KEYS: Record<ConnectionStatus, Parameters<ReturnType<typeof useI18n>['t']>[0]> = {
+  connected: 'status.connected',
+  connecting: 'status.connecting',
+  disconnected: 'status.disconnected',
+  idle: 'status.idle',
 };
 
 interface TopbarProps {
@@ -45,6 +59,7 @@ interface TopbarProps {
 }
 
 export function Topbar({ onToggleFullscreen }: TopbarProps) {
+  const { t } = useI18n();
   const user = useAppStore((s) => s.user);
   const activeView = useAppStore((s) => s.activeView);
   const nodes = useAppStore((s) => s.nodes);
@@ -57,8 +72,12 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
   const fontSize = useAppStore((s) => s.fontSize);
   const searchOpen = useAppStore((s) => s.searchOpen);
   const keybarOpen = useAppStore((s) => s.keybarOpen);
+  const linuxDockOpen = useAppStore((s) => s.linuxDockOpen);
+  const linuxDockSide = useAppStore((s) => s.linuxDockSide);
 
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const toggleLinuxDock = useAppStore((s) => s.toggleLinuxDock);
+  const swapSidebars = useAppStore((s) => s.swapSidebars);
   const setTheme = useAppStore((s) => s.setTheme);
   const adjustFontSize = useAppStore((s) => s.adjustFontSize);
   const resetFontSize = useAppStore((s) => s.resetFontSize);
@@ -90,9 +109,9 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
 
   const canRenameActive =
     Boolean(user && activeSessionInfo) &&
-    (user?.role === 'superadmin' ||
-      user?.role === 'admin' ||
-      (user?.role === 'developer' && activeSessionInfo?.ownerUsername === user.username));
+    (isManagerRole(user?.role) ||
+      (isEngineerRole(user?.role) &&
+        activeSessionInfo?.ownerUsername === user?.username));
 
   useEffect(() => {
     setIsRenaming(false);
@@ -157,7 +176,7 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
                 title="Kembali ke daftar Grid/List semua terminal (sesi tetap hidup)"
               >
                 <LayoutGrid size={13} />
-                <span className="btn-label">Semua Terminal</span>
+                <span className="btn-label">{t('topbar.allTerminals')}</span>
               </button>
               <span className="topbar-node-pill">
                 <Server size={12} aria-hidden="true" />
@@ -232,19 +251,21 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
                 )}
               <span className={`status-badge status-${activeStatus}`}>
                 <span className={`status-dot status-${activeStatus}`} aria-hidden="true" />
-                {STATUS_TEXT[activeStatus]}
+                {t(STATUS_KEYS[activeStatus])}
               </span>
-              <span className="dim-badge" title="Ukuran PTY aktif">
+              <span className="dim-badge" title="PTY">
                 {terminalSize.cols}×{terminalSize.rows}
               </span>
             </div>
           ) : (
             <span className="topbar-placeholder">
-              Terminal (tmux &amp; Plain Bash) — Pilih sesi di sidebar atau buat baru
+              {t('topbar.placeholder')}
             </span>
           )
         ) : (
-          <span className="topbar-view-title">{VIEW_TITLES[activeView] ?? 'Portal SDA'}</span>
+          <span className="topbar-view-title">
+            {VIEW_TITLE_KEYS[activeView] ? t(VIEW_TITLE_KEYS[activeView]) : 'Portal SDA'}
+          </span>
         )}
       </div>
 
@@ -257,7 +278,7 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
             title="Buat sesi tmux / Plain Bash / AI Agent baru"
           >
             <Plus size={14} />
-            <span className="btn-label">Sesi Baru</span>
+            <span className="btn-label">{t('topbar.newSession')}</span>
           </button>
         )}
 
@@ -292,6 +313,8 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
           </div>
         )}
 
+        <LanguageSwitcher align="right" />
+
         <select
           className="theme-select"
           value={themeId}
@@ -304,6 +327,31 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
             </option>
           ))}
         </select>
+
+        {user && canAccessTerminal(user.role) && (
+          <div className="topbar-dock-controls">
+            <button
+              type="button"
+              className={`btn btn-secondary btn-sm topbar-dock-btn ${linuxDockOpen ? 'is-active' : ''}`}
+              onClick={toggleLinuxDock}
+              title={`Toggle panel Linux & Bash (posisi: ${linuxDockSide === 'right' ? 'Kanan' : 'Kiri'})`}
+            >
+              <Terminal size={13} />
+              <span className="btn-label">
+                {t('topbar.linuxBash')} ({sessions.length})
+              </span>
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={swapSidebars}
+              title="Tukar sisi Sidebar Navigasi ↔ Panel Linux (Kiri / Kanan)"
+              aria-label="Tukar sisi Sidebar dan Panel Linux"
+            >
+              <ArrowLeftRight size={14} />
+            </button>
+          </div>
+        )}
 
         {isTerminalView && (
           <>
@@ -337,7 +385,7 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
               title="Sambung ulang WebSocket sesi aktif"
             >
               <RotateCw size={14} />
-              <span className="btn-label">Reconnect</span>
+              <span className="btn-label">{t('topbar.reconnect')}</span>
             </button>
 
             <button
@@ -349,21 +397,21 @@ export function Topbar({ onToggleFullscreen }: TopbarProps) {
                 }
               }}
               disabled={!activeSession}
-              title="Lepas tampilan terminal tanpa mematikan sesi"
+              title="Detach"
             >
               <Unplug size={14} />
-              <span className="btn-label">Detach</span>
+              <span className="btn-label">{t('topbar.detach')}</span>
             </button>
 
             <button
               type="button"
               className={`btn btn-secondary btn-sm ${isFullscreen ? 'is-active' : ''}`}
               onClick={onToggleFullscreen}
-              title={isFullscreen ? 'Keluar Fullscreen (Esc)' : 'Mode Fullscreen'}
+              title={isFullscreen ? t('topbar.exitFullscreen') : t('topbar.fullscreen')}
             >
               {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               <span className="btn-label">
-                {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                {isFullscreen ? t('topbar.exitFullscreen') : t('topbar.fullscreen')}
               </span>
             </button>
           </>
